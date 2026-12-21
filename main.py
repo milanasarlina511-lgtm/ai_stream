@@ -132,9 +132,33 @@ async def ask_gigachat(user_msg=None, autonomous=False):
                         parsed = None
 
             if isinstance(parsed, dict) and isinstance(parsed.get("replicas"), list):
-                return parsed["replicas"]
+                valid_replicas = [
+                    rep for rep in parsed["replicas"]
+                    if isinstance(rep, dict) and isinstance(rep.get("text"), str) and rep["text"].strip()
+                ]
+                if valid_replicas:
+                    return valid_replicas
 
-            print("ОТВЕТ ПРОПУЩЕН: GigaChat не вернул корректный JSON. Технический текст не отправляем в эфир.")
+            # Если модель ответила обычным текстом, не теряем живую реплику.
+            # Но типовые служебные отказы GigaChat в эфир не отправляем.
+            technical_markers = (
+                "генеративные языковые модели",
+                "во избежание неправильного толкования",
+                "ответы на вопросы, связанные с чувствительными темами",
+                "временно ограничены",
+                "благодарим за понимание",
+                "как искусственный интеллект",
+                "языковая модель не может",
+            )
+            raw_lower = raw.lower()
+            looks_like_json = raw.lstrip().startswith(("{", "```"))
+            is_technical_refusal = any(marker in raw_lower for marker in technical_markers)
+
+            if raw and not looks_like_json and not is_technical_refusal:
+                print("ОТВЕТ БЕЗ JSON: используем обычный текст как реплику Бугра.")
+                return [{"character": "bugor", "emotion": "normal", "text": raw}]
+
+            print("ОТВЕТ ПРОПУЩЕН: некорректный JSON или служебный отказ GigaChat.")
             return []
 
 async def fish_tts(text):
