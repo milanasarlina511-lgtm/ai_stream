@@ -1,0 +1,5 @@
+fish_key*
+key.txt
+__pycache__/
+*.pyc
+*.mp3
