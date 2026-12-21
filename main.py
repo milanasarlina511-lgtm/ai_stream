@@ -120,10 +120,22 @@ async def ask_gigachat(user_msg=None, autonomous=False):
             if not res["choices"][0].get("message", {}).get("content"):
                 print("ДИАГНОСТИКА GigaChat:", json.dumps(res["choices"][0], ensure_ascii=False)[:1500])
             raw = res["choices"][0]["message"]["content"].strip()
-            match = re.search(r'\{.*\}', raw, re.DOTALL)
-            if match:
-                return json.loads(match.group(0)).get("replicas", [])
-            print("ОТВЕТ БЕЗ JSON, используем как текст:", raw[:500]); return [{"character": "bugor", "emotion": "normal", "text": raw}]
+            parsed = None
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                match = re.search(r'\{.*\}', raw, re.DOTALL)
+                if match:
+                    try:
+                        parsed = json.loads(match.group(0))
+                    except json.JSONDecodeError:
+                        parsed = None
+
+            if isinstance(parsed, dict) and isinstance(parsed.get("replicas"), list):
+                return parsed["replicas"]
+
+            print("ОТВЕТ ПРОПУЩЕН: GigaChat не вернул корректный JSON. Технический текст не отправляем в эфир.")
+            return []
 
 async def fish_tts(text):
     url = "https://api.fish.audio/v1/tts"
