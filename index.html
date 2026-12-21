@@ -67,8 +67,8 @@
     transform: translateX(-50%);
     width: 82%;
     max-width: 520px;
-    min-height: 48px;
-    height: auto;
+    height: 76px;
+    max-height: 76px;
     box-sizing: border-box;
     overflow: hidden;
     white-space: normal;
@@ -193,7 +193,7 @@ let subtitleTimer = null;
 
 function showWordSubtitles(text, duration) {
     const box = document.getElementById("subtitle-words");
-    const words = (text || "").trim().split(/\\s+/).filter(Boolean);
+    const words = (text || "").trim().split(/\s+/).filter(Boolean);
     box.replaceChildren();
     clearInterval(subtitleTimer);
 
