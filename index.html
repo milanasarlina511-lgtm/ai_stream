@@ -86,6 +86,23 @@
     font-weight: 600;
     pointer-events: none;
 }
+/* Небольшой хвостик облачка вместо длинной линии через лицо */
+#subtitle-words { overflow: visible; position: absolute; }
+#subtitle-words::after {
+    content: "";
+    position: absolute;
+    left: 54%;
+    bottom: -7px;
+    width: 13px;
+    height: 13px;
+    background: rgba(15, 18, 28, .92);
+    border-right: 1px solid rgba(255,255,255,.25);
+    border-bottom: 1px solid rgba(255,255,255,.25);
+    transform: rotate(45deg);
+    border-radius: 0 0 3px 0;
+    z-index: -1;
+}
+/* Две короткие звуковые дуги рядом со ртом */
 #subtitle-pointer {
     position: absolute;
     inset: 0;
@@ -99,14 +116,17 @@
 #subtitle-pointer path {
     fill: none;
     stroke: #ffcf4a;
-    stroke-width: 0.22;
+    stroke-width: .32;
     stroke-linecap: round;
-    filter: drop-shadow(0 0 1px rgba(0,0,0,.65));
+    filter: drop-shadow(0 0 1px rgba(0,0,0,.7));
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: speechWave .85s ease-in-out infinite alternate;
 }
-#subtitle-pointer circle {
-    fill: #ffcf4a;
-    stroke: rgba(15,18,28,.9);
-    stroke-width: 0.8;
+#subtitle-pointer path:nth-child(2) { animation-delay: .18s; opacity: .7; }
+@keyframes speechWave {
+    from { opacity: .35; transform: scale(.88); }
+    to { opacity: 1; transform: scale(1.08); }
 }
 #subtitle-words .subtitle-word {
     opacity: 0;
@@ -152,7 +172,7 @@
     <img id="desk-front" src="/assets/desk_front.png" alt="">
     <svg id="subtitle-pointer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path id="subtitle-pointer-line" d=""></path>
-        <circle id="subtitle-pointer-dot" r="0.55" cx="0" cy="0"></circle>
+        <path id="subtitle-pointer-wave2" d=""></path>
     </svg>
     <div id="subtitle-words"></div>
 </div>
@@ -283,22 +303,13 @@ function showWordSubtitles(text, duration, startAt) {
 
         if (!stageRect.width || !stageRect.height || !characterRect.width || !characterRect.height) return;
 
-        // Выводим линию из правого нижнего угла плашки и ведём дугой сбоку от лица.
-        const startX = (boxRect.right - stageRect.left) / stageRect.width * 100 - 2;
-        const startY = (boxRect.bottom - stageRect.top) / stageRect.height * 100;
-        const endX = (characterRect.left + characterRect.width * 0.56 - stageRect.left) / stageRect.width * 100;
-        const endY = (characterRect.top + characterRect.height * 0.43 - stageRect.top) / stageRect.height * 100;
-        const control1X = Math.min(98, startX + 5);
-        const control1Y = startY + (endY - startY) * 0.28;
-        const control2X = endX + 12;
-        const control2Y = startY + (endY - startY) * 0.78;
-
-        document.getElementById("subtitle-pointer-line").setAttribute(
-            "d", `M ${startX} ${startY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${endX} ${endY}`
-        );
-        const dot = document.getElementById("subtitle-pointer-dot");
-        dot.setAttribute("cx", endX);
-        dot.setAttribute("cy", endY);
+        // Звуковые дуги располагаются сбоку от рта, не пересекают лицо.
+        const mouthX = (characterRect.left + characterRect.width * 0.58 - stageRect.left) / stageRect.width * 100;
+        const mouthY = (characterRect.top + characterRect.height * 0.43 - stageRect.top) / stageRect.height * 100;
+        const wave = document.getElementById("subtitle-pointer-line");
+        const wave2 = document.getElementById("subtitle-pointer-wave2");
+        wave.setAttribute("d", `M ${mouthX + 2.2} ${mouthY - 1.8} Q ${mouthX + 5.2} ${mouthY} ${mouthX + 2.2} ${mouthY + 1.8}`);
+        wave2.setAttribute("d", `M ${mouthX + 4.5} ${mouthY - 3.2} Q ${mouthX + 9.5} ${mouthY} ${mouthX + 4.5} ${mouthY + 3.2}`);
         document.getElementById("subtitle-pointer").style.display = "block";
     }
 
