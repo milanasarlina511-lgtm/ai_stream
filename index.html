@@ -198,27 +198,64 @@ function showWordSubtitles(text, duration) {
         return;
     }
 
-    box.style.display = "block";
-    const visibleWords = [];
-    const maxVisibleWords = 5;
-    const weights = words.map(word => Math.max(2, word.replace(/[^\p{L}\p{N}]/gu, "").length));
-    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-    let index = 0;
+    // Build short readable phrases. Words stay in place until the whole phrase is shown.
+    const phrases = [];
+    let phrase = [];
 
-    function showNextWord() {
-        visibleWords.push(words[index]);
-        if (visibleWords.length > maxVisibleWords) visibleWords.shift();
-        box.textContent = visibleWords.join(" ");
-        const currentWeight = weights[index];
-        index++;
-
-        if (index < words.length) {
-            const delay = Math.max(90, duration * currentWeight / totalWeight);
-            subtitleTimer = setTimeout(showNextWord, delay);
+    for (const word of words) {
+        phrase.push(word);
+        if (phrase.length >= 6 || /[.!?…,:;]$/.test(word)) {
+            phrases.push(phrase);
+            phrase = [];
         }
     }
+    if (phrase.length) phrases.push(phrase);
 
-    showNextWord();
+    const weights = words.map(word => Math.max(2, word.replace(/[^\p{L}\p{N}]/gu, "").length));
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    const wordDelay = Math.max(180, duration / Math.max(1, totalWeight) * 2.2);
+    let phraseIndex = 0;
+    let wordIndex = 0;
+
+    box.style.display = "block";
+
+    function showPhrase() {
+        if (phraseIndex >= phrases.length) return;
+
+        box.replaceChildren();
+        const currentPhrase = phrases[phraseIndex];
+        let localIndex = 0;
+
+        function addWord() {
+            if (localIndex >= currentPhrase.length) {
+                phraseIndex++;
+                if (phraseIndex < phrases.length) {
+                    subtitleTimer = setTimeout(showPhrase, 650);
+                }
+                return;
+            }
+
+            const span = document.createElement("span");
+            span.textContent = currentPhrase[localIndex] + " ";
+            span.style.color = "#ffcf4a";
+            box.appendChild(span);
+
+            localIndex++;
+            wordIndex++;
+            if (localIndex < currentPhrase.length) {
+                subtitleTimer = setTimeout(addWord, wordDelay);
+            } else {
+                phraseIndex++;
+                if (phraseIndex < phrases.length) {
+                    subtitleTimer = setTimeout(showPhrase, 650);
+                }
+            }
+        }
+
+        addWord();
+    }
+
+    showPhrase();
 }
 async function playNext() {
     if (queue.length === 0) {
