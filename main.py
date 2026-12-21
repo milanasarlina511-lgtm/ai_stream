@@ -203,9 +203,18 @@ async def dialogue_worker():
     global director_pending
 
     while True:
-        user_msg = await message_queue.get()
-        is_director = user_msg == "__DIRECTOR__"
-        print("ИСТОЧНИК:", "АВТОДИРЕКТОР" if is_director else "ЧАТ", "| очередь:", message_queue.qsize())
+        queued = await message_queue.get()
+        is_director = queued == "__DIRECTOR__"
+        viewer_name = "ЗРИТЕЛЬ"
+        if not is_director:
+            if isinstance(queued, dict):
+                viewer_name = str(queued.get("name", "ЗРИТЕЛЬ")).strip()[:24] or "ЗРИТЕЛЬ"
+                user_msg = str(queued.get("text", "")).strip()[:1000]
+            else:
+                user_msg = str(queued).strip()[:1000]
+        else:
+            user_msg = ""
+        print("ИСТОЧНИК:", "АВТОДИРЕКТОР" if is_director else f"ЧАТ ({viewer_name})", "| очередь:", message_queue.qsize())
 
         try:
             if not connected_clients:
@@ -217,7 +226,7 @@ async def dialogue_worker():
             if not is_director:
                 chat_history.append({
                     "role": "user",
-                    "content": f"Зритель написал: {user_msg}"
+                    "content": f"Зритель {viewer_name} написал: {user_msg}"
                 })
 
             chat_history[:] = chat_history[-20:]
@@ -236,7 +245,7 @@ async def dialogue_worker():
                     for rep in replicas
                     if rep.get("text", "").strip()
                 )
-                log_dialogue("ЧАТ", user_msg, chat_response)
+                log_dialogue(f"ЧАТ: {viewer_name}", user_msg, chat_response)
 
             for rep in replicas:
                 answer = rep.get("text", "").strip()
@@ -260,6 +269,9 @@ async def dialogue_worker():
                     "emotion": rep.get("emotion", "normal"),
                     "text": text
                 }
+                if not is_director:
+                    message["viewer_name"] = viewer_name
+                    message["viewer_message"] = user_msg
 
                 try:
                     tts_start = time.perf_counter()
@@ -328,7 +340,17 @@ async def websocket_handler(r):
             if msg.type == web.WSMsgType.TEXT:
                 global last_viewer_activity
                 last_viewer_activity = time.monotonic()
-                await message_queue.put(msg.data)
+                try:
+                    incoming = json.loads(msg.data)
+                    if isinstance(incoming, dict):
+                        name = str(incoming.get("name", "ЗРИТЕЛЬ")).strip()[:24] or "ЗРИТЕЛЬ"
+                        text = str(incoming.get("text", "")).strip()[:1000]
+                        if text:
+                            await message_queue.put({"name": name, "text": text})
+                    else:
+                        await message_queue.put(str(incoming)[:1000])
+                except json.JSONDecodeError:
+                    await message_queue.put(msg.data[:1000])
     finally:
         connected_clients.discard(ws)
     return ws
