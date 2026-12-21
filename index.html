@@ -229,7 +229,7 @@
             animateMouth();
         }
         if (audioCtx.state === 'suspended') audioCtx.resume();
-        document.getElementById('subtitles').innerText = "Звук включён! Отправьте сообщение персонажам.";
+        // Звук разблокируется первым нажатием на отправку комментария.
     }
 
     function sendMsg() {
@@ -436,7 +436,7 @@ async function playNext() {
             bugorMouthOpen = false;
             updateBugorImage();
         }
-        document.getElementById('subtitles').innerText = "Ошибка озвучки: " + e.message;
+        console.error("Ошибка озвучки:", e);
         currentMouth = null;
         playNext();
     }
@@ -491,18 +491,6 @@ function animateMouth() {
 
 
 
-async function toggleFullscreen() {
-    const stage = document.getElementById("stage");
-    try {
-        if (document.fullscreenElement) {
-            await document.exitFullscreen();
-        } else {
-            await stage.requestFullscreen();
-        }
-    } catch (e) {
-        alert("Полный экран недоступен в этом браузере.");
-    }
-}
 </script>
 </body>
 </html>
