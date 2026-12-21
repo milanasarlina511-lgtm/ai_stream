@@ -105,7 +105,7 @@ async def ask_gigachat(user_msg=None, autonomous=False):
                 *([{"role": "user", "content": "Продолжи эфир одной короткой живой репликой от Бугра."}] if autonomous else [])
             ],
             "temperature": 0.85,
-            "max_tokens": 100
+            "max_tokens": 220
         }
         async with session.post(url, headers=headers, json=payload, ssl=ssl_ctx) as r:
             body = await r.text()
