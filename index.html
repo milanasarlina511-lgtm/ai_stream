@@ -5,16 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Хата на связи — Тест сцены</title>
     <style>
-        body {
-            margin: 0; background: #1e1e24; color: #fff;
-            font-family: sans-serif; display: flex; flex-direction: column;
-            align-items: center; justify-content: space-between; height: 100vh; min-height: 100vh;
-        }
+        * { box-sizing: border-box; }
+        html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#08090d; color:#fff; font-family:Arial,sans-serif; }
+        body { display:flex; flex-direction:column; }
         #stage {
-            position: relative; width: min(100%, 56.25vh); max-width: none; height: 100vh; flex-shrink: 0;
-            background: #2b2d42 url('/assets/background.jpg') center / cover no-repeat; border-bottom: 4px solid #8d99ae;
-            display: flex; justify-content: space-around; align-items: flex-end;
-            padding-bottom: 20px; box-sizing: border-box;
+            position:relative; width:100%; max-width:none; height:auto; min-height:0; flex:1 1 auto;
+            background:#2b2d42 url('/assets/background.jpg') center / cover no-repeat;
+            display:flex; justify-content:space-around; align-items:flex-end; padding-bottom:0;
+            border:0; overflow:hidden;
         }
         .character {
             width: 30%; max-width: 150px; height: 210px; border-radius: 20px;
@@ -42,20 +40,35 @@
             width: 38px; height: 5px; background: #5b2525;
             border-radius: 10px; margin-top: 20px; transition: height 0.05s;
         }
-        #subtitles {
-            width: 90%; max-width: 760px; min-height: 55px;
-            background: rgba(0,0,0,0.7); padding: 12px; border-radius: 10px;
-            text-align: center; font-size: 16px; margin: 8px 0;
+        #chat-panel {
+            flex:0 0 auto; width:100%; padding:9px 12px max(10px, env(safe-area-inset-bottom));
+            background:rgba(15,16,21,.98); border-top:1px solid rgba(255,255,255,.12);
         }
-        #controls {
-            display: flex; flex-wrap: wrap; gap: 8px; width: 92%; max-width: 760px; margin-bottom: 16px;
+        #viewer-comment {
+            display:none; position:absolute; left:14px; right:14px; bottom:18px; z-index:6;
+            padding:10px 13px; border-radius:13px; background:rgba(12,13,17,.88);
+            border:1px solid rgba(255,255,255,.18); box-shadow:0 3px 18px #0008;
+            pointer-events:none; max-width:560px;
         }
-        input {
-            flex: 1; min-width: 180px; padding: 12px; border-radius: 8px; border: none; font-size: 16px;
+        #viewer-comment-name { color:#ffcf4a; font-size:13px; font-weight:800; margin-bottom:4px; letter-spacing:.3px; }
+        #viewer-comment-text { color:#fff; font-size:15px; line-height:1.3; overflow-wrap:anywhere; }
+        #chat-form { display:flex; gap:8px; width:100%; align-items:center; }
+        #viewer-name {
+            width:36%; max-width:130px; min-width:86px; flex:0 1 36%;
+            padding:12px 9px; border:0; border-radius:22px; background:#292b32; color:#fff; font-size:13px;
         }
-        button {
-            padding: 12px 16px; border-radius: 8px; border: none;
-            background: #ffb703; color: #000; font-weight: bold; cursor: pointer;
+        #msgInput {
+            flex:1; min-width:0; padding:13px 15px; border:0; border-radius:24px;
+            background:#292b32; color:#fff; font-size:16px; outline:none;
+        }
+        #msgInput::placeholder { color:#aeb0b8; }
+        #send-button {
+            flex:0 0 auto; padding:13px 17px; border:0; border-radius:22px;
+            background:#ffb703; color:#171717; font-size:15px; font-weight:800;
+        }
+        @media (min-width:700px) {
+            #chat-panel { padding-left:max(16px, calc((100% - 760px)/2)); padding-right:max(16px, calc((100% - 760px)/2)); }
+            #stage { max-height:calc(100vh - 68px); }
         }
     
 #subtitle-words {
@@ -114,20 +127,13 @@
     pointer-events: none;
 }
 #subtitle-pointer path {
-    fill: none;
-    stroke: #ffcf4a;
-    stroke-width: .32;
-    stroke-linecap: round;
-    filter: drop-shadow(0 0 1px rgba(0,0,0,.7));
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: speechWave .85s ease-in-out infinite alternate;
+    fill:none; stroke:#ffcf4a; stroke-width:.25; stroke-linecap:round;
+    filter:drop-shadow(0 0 1px rgba(0,0,0,.7));
+    transform-box:fill-box; transform-origin:center;
+    opacity:calc(.25 + var(--voice-level, 0) * .75);
+    transform:scale(calc(.72 + var(--voice-level, 0) * .42));
 }
-#subtitle-pointer path:nth-child(2) { animation-delay: .18s; opacity: .7; }
-@keyframes speechWave {
-    from { opacity: .35; transform: scale(.88); }
-    to { opacity: 1; transform: scale(1.08); }
-}
+#subtitle-pointer path:nth-child(2) { opacity:calc(.18 + var(--voice-level, 0) * .62); }
 #subtitle-words .subtitle-word {
     opacity: 0;
     animation: subtitleWordIn .16s ease-out forwards;
@@ -175,15 +181,18 @@
         <path id="subtitle-pointer-wave2" d=""></path>
     </svg>
     <div id="subtitle-words"></div>
+    <div id="viewer-comment">
+        <div id="viewer-comment-name"></div>
+        <div id="viewer-comment-text"></div>
+    </div>
 </div>
 
-<div id="subtitles">1. Нажмите «Включить звук»<br>2. Напишите сообщение и нажмите «Отправить»</div>
-
-<div id="controls">
-            <button onclick="toggleFullscreen()">⛶ На весь экран</button>
-    <button onclick="initAudio()">🔊 Включить звук</button>
-    <input type="text" id="msgInput" placeholder="Написать в чат зрителей...">
-    <button onclick="sendMsg()">Отправить</button>
+<div id="chat-panel">
+    <form id="chat-form" onsubmit="sendMsg(); return false;">
+        <input id="viewer-name" type="text" value="МИСТЕР КОРАБЛЬ" maxlength="24" aria-label="Имя зрителя">
+        <input type="text" id="msgInput" placeholder="Написать комментарий..." autocomplete="off">
+        <button id="send-button" type="submit">Отправить</button>
+    </form>
 </div>
 
 <script src="/piper/vendor/ort/ort.wasm.min.js"></script>
@@ -201,11 +210,9 @@
         if (voicesLoading) return voicesLoading;
         voicesLoading = (async () => {
             for (const [name, files] of Object.entries(voiceFiles)) {
-                document.getElementById("subtitles").innerText = "Загружаем голос: " + name;
                 voiceEngines[name] = await Piper.createEngine(files.onnx, files.config);
             }
             await Piper.getPhonemizer();
-            document.getElementById("subtitles").innerText = "Оба голоса готовы. Включите звук.";
         })();
         return voicesLoading;
     }
@@ -227,15 +234,30 @@
 
     function sendMsg() {
         const input = document.getElementById('msgInput');
-        if (input.value.trim()) {
-            document.getElementById('subtitles').innerText = "Персонажи думают над ответом...";
-            ws.send(input.value.trim());
-            input.value = '';
-        }
+        const text = input.value.trim();
+        if (!text || ws.readyState !== WebSocket.OPEN) return;
+        // Первое нажатие на «Отправить» одновременно разрешает браузеру звук.
+        if (!audioCtx) initAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const name = (document.getElementById('viewer-name').value.trim() || "ЗРИТЕЛЬ").toUpperCase();
+        ws.send(JSON.stringify({name, text}));
+        showViewerComment(name, text);
+        input.value = '';
+        input.focus();
+    }
+
+    function showViewerComment(name, text) {
+        const card = document.getElementById("viewer-comment");
+        document.getElementById("viewer-comment-name").textContent = name;
+        document.getElementById("viewer-comment-text").textContent = text;
+        card.style.display = "block";
     }
 
     ws.onmessage = (event) => {
         const data = JSON.parse(event.data);
+        if (data.viewer_name && data.viewer_message) {
+            showViewerComment(data.viewer_name, data.viewer_message);
+        }
         queue.push(data);
         if (!isPlaying) playNext();
     };
@@ -360,7 +382,9 @@ async function playNext() {
         if (charEl) charEl.classList.add('active');
 
         currentMouth = document.getElementById(`mouth-${item.character}`);
-        document.getElementById('subtitles').innerText = item.text;
+        if (item.viewer_name && item.viewer_message) {
+            showViewerComment(item.viewer_name, item.viewer_message);
+        }
 
         let buffer;
 
@@ -456,6 +480,8 @@ function animateMouth() {
     }
     const rms = Math.sqrt(sum / dataArray.length);
     mouthLevel = mouthLevel * 0.45 + rms * 0.55;
+    const waveLevel = Math.min(1, mouthLevel * 12);
+    document.getElementById("subtitle-pointer")?.style.setProperty("--voice-level", waveLevel.toFixed(3));
     const mouthOpen = mouthLevel >= 0.025;
     if (mouthOpen !== bugorMouthOpen) {
         bugorMouthOpen = mouthOpen;
