@@ -99,14 +99,14 @@
 #subtitle-pointer path {
     fill: none;
     stroke: #ffcf4a;
-    stroke-width: 2.5;
+    stroke-width: 1.15;
     stroke-linecap: round;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
+    filter: drop-shadow(0 0 1px rgba(0,0,0,.65));
 }
 #subtitle-pointer circle {
     fill: #ffcf4a;
     stroke: rgba(15,18,28,.9);
-    stroke-width: 1.5;
+    stroke-width: 0.8;
 }
 #subtitle-words .subtitle-word {
     opacity: 0;
@@ -283,14 +283,18 @@ function showWordSubtitles(text, duration, startAt) {
 
         if (!stageRect.width || !stageRect.height || !characterRect.width || !characterRect.height) return;
 
-        const startX = (boxRect.left + boxRect.width * 0.56 - stageRect.left) / stageRect.width * 100;
+        // Выводим линию из правого нижнего угла плашки и ведём дугой сбоку от лица.
+        const startX = (boxRect.right - stageRect.left) / stageRect.width * 100 - 2;
         const startY = (boxRect.bottom - stageRect.top) / stageRect.height * 100;
-        const endX = (characterRect.left + characterRect.width * 0.58 - stageRect.left) / stageRect.width * 100;
+        const endX = (characterRect.left + characterRect.width * 0.56 - stageRect.left) / stageRect.width * 100;
         const endY = (characterRect.top + characterRect.height * 0.51 - stageRect.top) / stageRect.height * 100;
-        const bendY = startY + (endY - startY) * 0.58;
+        const control1X = Math.min(98, startX + 5);
+        const control1Y = startY + (endY - startY) * 0.28;
+        const control2X = endX + 12;
+        const control2Y = startY + (endY - startY) * 0.78;
 
         document.getElementById("subtitle-pointer-line").setAttribute(
-            "d", `M ${startX} ${startY} Q ${startX + (endX - startX) * 0.18} ${bendY} ${endX} ${endY}`
+            "d", `M ${startX} ${startY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${endX} ${endY}`
         );
         const dot = document.getElementById("subtitle-pointer-dot");
         dot.setAttribute("cx", endX);
