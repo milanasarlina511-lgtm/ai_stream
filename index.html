@@ -130,10 +130,10 @@
     fill:none; stroke:#ffcf4a; stroke-width:.25; stroke-linecap:round;
     filter:drop-shadow(0 0 1px rgba(0,0,0,.7));
     transform-box:fill-box; transform-origin:center;
-    opacity:calc(.25 + var(--voice-level, 0) * .75);
-    transform:scale(calc(.72 + var(--voice-level, 0) * .42));
+    opacity:var(--wave-opacity, .35);
+    transform:scale(var(--wave-scale, .72));
 }
-#subtitle-pointer path:nth-child(2) { opacity:calc(.18 + var(--voice-level, 0) * .62); }
+#subtitle-pointer path:nth-child(2) { opacity:calc(var(--wave-opacity, .35) * .72); }
 #subtitle-words .subtitle-word {
     opacity: 0;
     animation: subtitleWordIn .16s ease-out forwards;
@@ -481,7 +481,9 @@ function animateMouth() {
     const rms = Math.sqrt(sum / dataArray.length);
     mouthLevel = mouthLevel * 0.45 + rms * 0.55;
     const waveLevel = Math.min(1, mouthLevel * 12);
-    document.getElementById("subtitle-pointer")?.style.setProperty("--voice-level", waveLevel.toFixed(3));
+    const waveSvg = document.getElementById("subtitle-pointer");
+    waveSvg?.style.setProperty("--wave-opacity", (0.18 + waveLevel * 0.82).toFixed(3));
+    waveSvg?.style.setProperty("--wave-scale", (0.72 + waveLevel * 0.42).toFixed(3));
     const mouthOpen = mouthLevel >= 0.025;
     if (mouthOpen !== bugorMouthOpen) {
         bugorMouthOpen = mouthOpen;
