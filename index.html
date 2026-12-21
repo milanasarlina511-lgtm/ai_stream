@@ -305,7 +305,7 @@ function showWordSubtitles(text, duration, startAt) {
 
         // Звуковые дуги располагаются сбоку от рта, не пересекают лицо.
         const mouthX = (characterRect.left + characterRect.width * 0.58 - stageRect.left) / stageRect.width * 100;
-        const mouthY = (characterRect.top + characterRect.height * 0.43 - stageRect.top) / stageRect.height * 100;
+        const mouthY = (characterRect.top + characterRect.height * 0.43 - stageRect.top) / stageRect.height * 100 - 3;
         const wave = document.getElementById("subtitle-pointer-line");
         const wave2 = document.getElementById("subtitle-pointer-wave2");
         wave.setAttribute("d", `M ${mouthX + 2.2} ${mouthY - 1.8} Q ${mouthX + 5.2} ${mouthY} ${mouthX + 2.2} ${mouthY + 1.8}`);
