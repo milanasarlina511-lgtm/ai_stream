@@ -24,10 +24,18 @@
         #char-bugor.active { box-shadow: none; }
         #char-bugor img { display: block; width: 100%; height: auto; object-fit: contain; object-position: bottom; }
 
+        #bugor-motion {
+            width:100%;
+            transform-origin:50% 100%;
+            animation:bugorBreath 3.8s ease-in-out infinite;
+            will-change:transform;
+        }
         #bugor-image {
-            transform-origin: 50% 100%;
-            animation: bugorBreath 3.8s ease-in-out infinite;
-            will-change: transform;
+            display:block;
+            width:100%;
+            height:auto;
+            object-fit:contain;
+            object-position:bottom;
         }
 
         @keyframes bugorBreath {
@@ -35,7 +43,7 @@
             50% { transform: scale(1.006, 1.01); }
         }
 
-        .active { transform: scale(1.08); box-shadow: 0 0 20px rgba(255,255,255,0.5); }
+        .active { box-shadow: 0 0 20px rgba(255,255,255,0.5); }
         .mouth { position: absolute; left: 58%; top: 51%; transform: translate(-50%, -50%); width: 18px; height: 5px; margin: 0; background: #5b2525; border-radius: 50%; z-index: 5;
             width: 38px; height: 5px; background: #5b2525;
             border-radius: 10px; margin-top: 20px; transition: height 0.05s;
@@ -172,11 +180,17 @@
 }
 
 
-/* Новая комната: отдельные визуальные слои, логика эфира не меняется. */
-#char-bugor, #fire-effect, #desk-front { display:none !important; }
+/* Слои комнаты и персонажа. Бугор находится поверх кресла, но за столом. */
+#fire-effect, #desk-front { display:none !important; }
+#char-bugor { display:flex; z-index:3; pointer-events:none; }
+#char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
 #room-window-view {
     position:absolute; top:12%; right:12%; width:29%; height:43%;
     object-fit:cover; object-position:center; z-index:1; pointer-events:none;
+}
+#window-fx {
+    position:absolute; top:12%; right:12%; width:29%; height:43%;
+    z-index:2; pointer-events:none;
 }
 #room-chair {
     position:absolute; left:50%; bottom:0; transform:translateX(-50%);
@@ -192,6 +206,39 @@
     width:100%; height:48%; object-fit:contain; object-position:center bottom;
     z-index:4; pointer-events:none;
 }
+
+/* Простые выразительные движения цельного PNG; риг отдельных частей добавим следующим этапом. */
+#char-bugor.is-speaking #bugor-motion { animation:bugorSpeaking .34s ease-in-out infinite; }
+#char-bugor.action-laugh #bugor-motion { animation:bugorLaugh .42s ease-in-out 5; }
+#char-bugor.action-angry_shake #bugor-motion { animation:bugorAngryShake .11s linear 15; }
+#char-bugor.action-dance #bugor-motion { animation:bugorDance .38s ease-in-out 8; }
+#char-bugor.action-surprised #bugor-motion { animation:bugorSurprised .58s ease-out 1; }
+
+@keyframes bugorSpeaking {
+    0%,100% { transform:translateY(0) scale(1,1); }
+    50% { transform:translateY(-2px) scale(1.012,1.008); }
+}
+@keyframes bugorLaugh {
+    0%,100% { transform:rotate(0) translateY(0); }
+    25% { transform:rotate(-2.2deg) translateY(-3px); }
+    75% { transform:rotate(2.2deg) translateY(-2px); }
+}
+@keyframes bugorAngryShake {
+    0%,100% { transform:translateX(0) rotate(0); }
+    25% { transform:translateX(-2px) rotate(-1.5deg); }
+    75% { transform:translateX(2px) rotate(1.5deg); }
+}
+@keyframes bugorDance {
+    0%,100% { transform:rotate(0) translateY(0); }
+    25% { transform:rotate(-3deg) translateY(-4px); }
+    75% { transform:rotate(3deg) translateY(-4px); }
+}
+@keyframes bugorSurprised {
+    0% { transform:translateY(0) scale(1); }
+    35% { transform:translateY(-7px) scale(1.055); }
+    70% { transform:translateY(1px) scale(.99); }
+    100% { transform:translateY(0) scale(1); }
+}
 #subtitle-pointer { z-index:5; }
 #subtitle-words { z-index:6; }
 #viewer-comment { z-index:7; }
@@ -202,12 +249,15 @@
 
 <div id="stage">
     <img id="room-window-view" src="/assets/room_window_night.png" alt="">
+    <canvas id="window-fx" aria-hidden="true"></canvas>
     <img id="room-chair" src="/assets/room_chair.png" alt="">
     <img id="room-window-frame" src="/assets/room_window_frame.png" alt="">
     <img id="room-table" src="/assets/room_table.png" alt="">
     <img id="fire-effect" src="/assets/fire.png" alt="">
     <div id="char-bugor" class="character">
-        <img id="bugor-image" src="/assets/bugor_open_closed.png" alt="Бугор">
+        <div id="bugor-motion">
+            <img id="bugor-image" src="/assets/bugor_open_closed.png" alt="Бугор">
+        </div>
     </div>
     <img id="desk-front" src="/assets/desk_front.png" alt="">
     <svg id="subtitle-pointer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -433,9 +483,150 @@ function showWordSubtitles(text, duration, startAt) {
 
     subtitleFrameId = requestAnimationFrame(tick);
 }
+function createWindowEffects() {
+    const canvas = document.getElementById("window-fx");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return { fireworks() {} };
+
+    let width = 1;
+    let height = 1;
+    let flakes = [];
+    let sparks = [];
+
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, rect.width);
+        height = Math.max(1, rect.height);
+        canvas.width = Math.max(1, Math.round(width * dpr));
+        canvas.height = Math.max(1, Math.round(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        flakes = Array.from({ length: 24 }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: 0.7 + Math.random() * 1.35,
+            speed: 0.45 + Math.random() * 0.85,
+            drift: (Math.random() - 0.5) * 0.42,
+            phase: Math.random() * Math.PI * 2
+        }));
+    }
+
+    function fireworks() {
+        const colors = ["#ffe29a", "#ffffff", "#ff9ccf", "#9cecff"];
+        for (let burst = 0; burst < 3; burst++) {
+            const cx = width * (0.18 + Math.random() * 0.64);
+            const cy = height * (0.16 + Math.random() * 0.48);
+            const count = 24;
+            for (let i = 0; i < count; i++) {
+                const angle = Math.PI * 2 * i / count;
+                const speed = 0.7 + Math.random() * 1.15;
+                sparks.push({
+                    x: cx, y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 42 + Math.random() * 16,
+                    maxLife: 58,
+                    color: colors[burst % colors.length],
+                    radius: 1 + Math.random() * 1.15
+                });
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, width, height);
+        const t = performance.now() / 1000;
+
+        ctx.fillStyle = "#ffffff";
+        for (const flake of flakes) {
+            flake.y += flake.speed;
+            flake.x += flake.drift + Math.sin(t + flake.phase) * 0.12;
+            if (flake.y > height + 3) {
+                flake.y = -3;
+                flake.x = Math.random() * width;
+            }
+            if (flake.x < -3) flake.x = width + 3;
+            if (flake.x > width + 3) flake.x = -3;
+            ctx.globalAlpha = 0.58;
+            ctx.beginPath();
+            ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        sparks = sparks.filter(spark => spark.life > 0);
+        for (const spark of sparks) {
+            spark.x += spark.vx;
+            spark.y += spark.vy;
+            spark.vy += 0.018;
+            spark.vx *= 0.985;
+            spark.life -= 1;
+            ctx.globalAlpha = Math.max(0, spark.life / spark.maxLife);
+            ctx.fillStyle = spark.color;
+            ctx.beginPath();
+            ctx.arc(spark.x, spark.y, spark.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(draw);
+    }
+
+    window.addEventListener("resize", resize, { passive: true });
+    resize();
+    requestAnimationFrame(draw);
+    return { fireworks };
+}
+
+const windowEffects = createWindowEffects();
+let bugorActionTimer = null;
+const bugorActionClasses = [
+    "action-laugh", "action-angry_shake", "action-dance", "action-surprised"
+];
+
+function setBugorSpeaking(speaking) {
+    document.getElementById("char-bugor")?.classList.toggle("is-speaking", Boolean(speaking));
+}
+
+function playBugorAction(action, emotion) {
+    const bugor = document.getElementById("char-bugor");
+    if (!bugor) return;
+
+    clearTimeout(bugorActionTimer);
+    bugor.classList.remove(...bugorActionClasses);
+
+    const requested = ["laugh", "angry_shake", "dance", "surprised", "fireworks"].includes(action)
+        ? action
+        : "none";
+    const emotionAction = {
+        laugh: "laugh",
+        surprised: "surprised",
+        angry: "angry_shake"
+    };
+    let selected = requested === "none" ? (emotionAction[emotion] || "none") : requested;
+
+    if (selected === "fireworks") {
+        windowEffects.fireworks();
+        selected = "surprised";
+    }
+    if (selected === "none") return;
+
+    bugor.classList.add("action-" + selected);
+    const duration = {
+        laugh: 2200,
+        angry_shake: 1700,
+        dance: 3100,
+        surprised: 700
+    }[selected] || 1200;
+
+    bugorActionTimer = setTimeout(() => {
+        bugor.classList.remove("action-" + selected);
+        bugorActionTimer = null;
+    }, duration);
+}
+
 async function playNext() {
     if (queue.length === 0) {
         isPlaying = false;
+        setBugorSpeaking(false);
         document.querySelectorAll('.character').forEach(c => c.classList.remove('active'));
         return;
     }
@@ -495,6 +686,7 @@ async function playNext() {
                 document.getElementById("viewer-comment").style.display = "none";
             }
             if (item.character === "bugor") {
+                setBugorSpeaking(false);
                 bugorMouthOpen = false;
                 updateBugorImage();
             }
@@ -506,12 +698,15 @@ async function playNext() {
         source.start(subtitleStartAt);
         console.log("Бугор: аудио запущено, длительность", buffer.duration.toFixed(2), "сек.");
         if (item.character === "bugor") {
+            setBugorSpeaking(true);
+            playBugorAction(item.action, item.emotion);
             bugorMouthOpen = true;
             updateBugorImage();
         }
     } catch (e) {
         console.error("Ошибка озвучки:", e);
         if (item.character === "bugor") {
+            setBugorSpeaking(false);
             bugorMouthOpen = false;
             updateBugorImage();
         }
@@ -530,6 +725,10 @@ const bugorStates = {
     blink_closed: "/assets/bugor_blink_closed.png",
     blink_talking: "/assets/bugor_blink_talking.png"
 };
+Object.values(bugorStates).forEach(src => {
+    const image = new Image();
+    image.src = src;
+});
 let bugorMouthOpen = false;
 let bugorEyesClosed = false;
 
