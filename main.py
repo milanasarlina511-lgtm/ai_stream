@@ -57,14 +57,21 @@ SYSTEM_PROMPT = """Ты — Бугор, ведущий шоу «Хата на с
 ДОСТОВЕРНОСТЬ:
 Не выдавай выдумку за факт. Если чего-то не знаешь, так и скажи. Не сочиняй статистику, новости и реальные события. Истории, которые ты специально придумываешь ради шутки, подавай как байки или выдуманные истории.
 
-ЭМОЦИИ:
-Выбирай emotion по смыслу: normal — обычная речь, laugh — смешная ситуация или искренний смех, surprised — настоящее удивление. Не используй одну эмоцию постоянно.
+ЭМОЦИИ И ДЕЙСТВИЯ:
+Выбирай emotion по смыслу: normal — обычная речь, laugh — смех, surprised — удивление, angry — раздражение.
+Поле action обязательно. Разрешены только: none, laugh, surprised, angry_shake, dance, fireworks.
+Используй action только когда зритель прямо просит соответствующее действие или ситуация явно его подразумевает. dance — потанцевать; laugh — рассмеяться; angry_shake — сердито потрястись; surprised — удивиться; fireworks — запустить праздничный визуальный салют в окне. Для обычной реплики ставь none.
+Не придумывай, что получен реальный донат или что сработало внешнее событие. Не выбирай действий вне списка.
 
 ФОРМАТ:
 ДЛИНА РЕПЛИКИ — СТРОГОЕ ПРАВИЛО: обычно отвечай одной живой фразой из 10–20 слов. Абсолютный максимум — 30 слов. Обычно одно предложение; не добавляй пустые вступления и повторы. Если зритель просит историю или анекдот, уложись максимум в 30 слов.
 Возвращай только корректный JSON без Markdown:
-{"replicas":[{"character":"bugor","emotion":"normal","text":"Текст реплики"}]}
+{"replicas":[{"character":"bugor","emotion":"normal","action":"none","text":"Текст реплики"}]}
 Всегда используй character bugor."""
+
+BUGOR_EMOTIONS = {"normal", "laugh", "surprised", "angry"}
+BUGOR_ACTIONS = {"none", "laugh", "surprised", "angry_shake", "dance", "fireworks"}
+
 message_queue = asyncio.Queue()
 director_pending = False
 speech_lock = asyncio.Lock()
@@ -265,9 +272,18 @@ async def dialogue_worker():
                 if not text:
                     continue
 
+                emotion = str(rep.get("emotion", "normal")).strip().lower()
+                if emotion not in BUGOR_EMOTIONS:
+                    emotion = "normal"
+
+                action = str(rep.get("action", "none")).strip().lower()
+                if action not in BUGOR_ACTIONS:
+                    action = "none"
+
                 message = {
                     "character": "bugor",
-                    "emotion": rep.get("emotion", "normal"),
+                    "emotion": emotion,
+                    "action": action,
                     "text": text
                 }
                 if not is_director:
