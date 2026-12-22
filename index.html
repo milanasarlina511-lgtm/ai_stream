@@ -272,6 +272,9 @@
     min-height:34px; border:1px solid #596477; border-radius:8px;
     padding:5px 8px; background:#202633; color:#fff; font-size:12px;
 }
+#scene-upload-label { display:inline-flex; align-items:center; min-height:34px; padding:5px 9px; border:1px solid #4d9fbd; border-radius:8px; background:#123449; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+#scene-image-upload { display:none; }
+#scene-editor button.tool { background:#25384b; border-color:#4b7898; }
 #scene-editor select { flex:1 1 125px; min-width:0; }
 #scene-editor button.save { background:#126c59; border-color:#32c9a5; }
 #scene-editor button.reset { background:#5a2630; border-color:#b75b6a; }
@@ -337,7 +340,13 @@
             <option value="char-bugor">Бугор</option>
             <option value="room-table">Стол</option>
         </select>
-        <button type="button" class="save" onclick="saveSceneLayout()">Сохранить</button>
+        <label id="scene-upload-label" for="scene-image-upload">＋ Добавить PNG</label>
+        <input id="scene-image-upload" type="file" accept="image/png,.png" onchange="handleSceneImageUpload(this.files[0]); this.value='';">
+        <button type="button" class="tool" onclick="rotateSelected(-5)">↶ 5°</button>
+        <button type="button" class="tool" onclick="rotateSelected(5)">↷ 5°</button>
+        <button type="button" class="tool" onclick="changeSelectedLayer(1)">Слой +</button>
+        <button type="button" class="tool" onclick="changeSelectedLayer(-1)">Слой −</button>
+        <button type="button" class="save" onclick="saveSceneLayout()">Сохранить проект</button>
         <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
         <button type="button" class="reset" onclick="undoSceneEdit()">↶ Отменить</button>
         <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
@@ -376,6 +385,7 @@
     let editorDrag = null;
     let editorPointers = new Map();
     let editorUndoStack = [];
+    const customSceneItems = {};
 
     function getElementGeometry(el) {
         const stageRect=document.getElementById("stage").getBoundingClientRect();
@@ -392,7 +402,12 @@
         const snapshot={};
         for (const id of editableSceneIds) {
             const el=document.getElementById(id);
-            if (el) snapshot[id]=getElementGeometry(el);
+            if (el) snapshot[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||1};
+        }
+        snapshot.custom={};
+        for (const id of Object.keys(customSceneItems)) {
+            const el=document.getElementById(id);
+            if(el) snapshot.custom[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||10};
         }
         return snapshot;
     }
@@ -400,11 +415,18 @@
     function restoreSceneSnapshot(snapshot) {
         if (!snapshot) return;
         for (const [id,g] of Object.entries(snapshot)) {
-            const el=document.getElementById(id);
-            if (!el) continue;
-            el.style.left=g.left+"%"; el.style.top=g.top+"%";
-            el.style.width=g.width+"%"; el.style.height=g.height+"%";
-            el.style.bottom="auto"; el.style.transform="none"; el.style.objectFit="fill";
+            if(id==="custom") continue;
+            const el=document.getElementById(id); if(!el) continue;
+            el.style.left=g.left+"%"; el.style.top=g.top+"%"; el.style.width=g.width+"%"; el.style.height=g.height+"%";
+            el.style.bottom="auto"; el.dataset.rotation=String(Number(g.rotation)||0);
+            el.style.transform=Number(g.rotation)?"rotate("+Number(g.rotation)+"deg)":"none";
+            if(Number.isFinite(Number(g.zIndex))) el.style.zIndex=String(g.zIndex);
+        }
+        for(const [id,g] of Object.entries(snapshot.custom || {})) {
+            const el=document.getElementById(id); if(!el) continue;
+            for(const k of ["left","top","width","height"]) el.style[k]=g[k]+"%";
+            el.dataset.rotation=String(Number(g.rotation)||0); el.style.transform=Number(g.rotation)?"rotate("+Number(g.rotation)+"deg)":"none";
+            el.style.zIndex=String(g.zIndex||10);
         }
         if (selectedSceneElement) updateEditorOverlay();
     }
@@ -425,21 +447,69 @@
     }
 
     function captureSceneLayout() {
-        const stage = document.getElementById("stage");
-        const stageRect = stage.getBoundingClientRect();
-        const data = {};
-        for (const id of editableSceneIds) {
-            const el = document.getElementById(id);
-            if (!el) continue;
-            const rect = el.getBoundingClientRect();
-            data[id] = {
-                left: Number(((rect.left-stageRect.left)/stageRect.width*100).toFixed(3)),
-                top: Number(((rect.top-stageRect.top)/stageRect.height*100).toFixed(3)),
-                width: Number((rect.width/stageRect.width*100).toFixed(3)),
-                height: Number((rect.height/stageRect.height*100).toFixed(3))
-            };
+        const data={};
+        for(const id of editableSceneIds) {
+            const el=document.getElementById(id); if(!el) continue;
+            data[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||1};
         }
-        return {version:2, aspect:"9:16", saved_at:new Date().toISOString(), elements:data};
+        const custom={};
+        for(const [id,item] of Object.entries(customSceneItems)) {
+            const el=document.getElementById(id); if(!el) continue;
+            custom[id]={filename:item.filename,name:item.name,...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||10};
+        }
+        return {version:3,aspect:"9:16",saved_at:new Date().toISOString(),elements:data,custom_items:custom};
+    }
+
+    function ensureCustomSceneItem(id,item) {
+        if(!/^custom_[a-f0-9-]+$/.test(id)||!item||!/^custom_[a-f0-9-]+\\.png$/.test(item.filename||"")) return null;
+        let el=document.getElementById(id);
+        if(!el) {
+            el=document.createElement("img"); el.id=id; el.className="custom-scene-item";
+            el.alt=item.name||"Добавленный предмет"; el.draggable=false;
+            Object.assign(el.style,{position:"absolute",objectFit:"contain",pointerEvents:"none",transformOrigin:"center center"});
+            document.getElementById("stage").appendChild(el);
+            const option=document.createElement("option"); option.value=id; option.textContent=item.name||"PNG";
+            document.getElementById("scene-editor-target").appendChild(option);
+        }
+        el.src="/assets/"+item.filename;
+        customSceneItems[id]={filename:item.filename,name:item.name||"PNG"};
+        return el;
+    }
+
+    async function handleSceneImageUpload(file) {
+        if(!file) return;
+        const hint=document.getElementById("scene-editor-hint");
+        if(file.type!=="image/png"||!file.name.toLowerCase().endsWith(".png")) {hint.textContent="Нужен PNG-файл.";return;}
+        if(file.size>10*1024*1024) {hint.textContent="Максимальный размер PNG — 10 МБ.";return;}
+        hint.textContent="Загружаю PNG на сервер...";
+        try {
+            const form=new FormData(); form.append("file",file,file.name);
+            const response=await fetch("/api/scene-assets",{method:"POST",body:form});
+            const result=await response.json();
+            if(!response.ok||!result.ok) throw new Error(result.error||("HTTP "+response.status));
+            const name=file.name.replace(/\\.png$/i,"");
+            const item={filename:result.filename,name,left:35,top:35,width:30,height:25,rotation:0,zIndex:10};
+            const el=ensureCustomSceneItem(result.id,item);
+            el.style.left=item.left+"%";el.style.top=item.top+"%";el.style.width=item.width+"%";el.style.height=item.height+"%";
+            el.style.zIndex="10";document.getElementById("scene-editor-target").value=result.id;
+            selectSceneElement(result.id);hint.textContent="PNG загружен. Расставь его и нажми «Сохранить проект».";
+        } catch(e) {hint.textContent="Ошибка загрузки PNG: "+e.message;}
+    }
+
+    function rotateSelected(degrees) {
+        if(!selectedSceneElement) return;
+        editorUndoStack.push(snapshotScene()); if(editorUndoStack.length>30) editorUndoStack.shift();
+        const el=selectedSceneElement, rotation=((Number(el.dataset.rotation)||0)+degrees)%360;
+        el.dataset.rotation=String(rotation); el.style.transform="rotate("+rotation+"deg)";
+        updateEditorOverlay();
+    }
+
+    function changeSelectedLayer(direction) {
+        if(!selectedSceneElement) return;
+        editorUndoStack.push(snapshotScene()); if(editorUndoStack.length>30) editorUndoStack.shift();
+        const el=selectedSceneElement, current=Number(getComputedStyle(el).zIndex)||1;
+        el.style.zIndex=String(Math.max(1,Math.min(100,current+direction)));
+        updateEditorOverlay();
     }
 
     function applySceneLayout(layout) {
@@ -454,8 +524,16 @@
             el.style.width = Number(item.width) + "%";
             el.style.height = Number(item.height) + "%";
             el.style.bottom = "auto";
-            el.style.transform = "none";
+            const rotation=Number(item.rotation)||0; el.dataset.rotation=String(rotation);
+            el.style.transform=rotation?"rotate("+rotation+"deg)":"none";
+            if(Number.isFinite(Number(item.zIndex))) el.style.zIndex=String(item.zIndex);
             el.style.objectFit = "fill";
+        }
+        for(const [id,item] of Object.entries(layout.custom_items||{})) {
+            const el=ensureCustomSceneItem(id,item); if(!el) continue;
+            for(const k of ["left","top","width","height"]) el.style[k]=Number(item[k])+"%";
+            const rotation=Number(item.rotation)||0; el.dataset.rotation=String(rotation);
+            el.style.transform=rotation?"rotate("+rotation+"deg)":"none"; el.style.zIndex=String(Number(item.zIndex)||10);
         }
     }
 
@@ -521,7 +599,9 @@
         const left=(r.left-sr.left)/sr.width*100, top=(r.top-sr.top)/sr.height*100;
         const width=r.width/sr.width*100, height=r.height/sr.height*100;
         el.style.left=left+"%"; el.style.top=top+"%"; el.style.width=width+"%"; el.style.height=height+"%";
-        el.style.bottom="auto"; el.style.transform="none"; el.style.objectFit="fill";
+        el.style.bottom="auto";
+        if(!el.dataset.rotation) el.style.transform="none";
+        el.style.objectFit=el.classList.contains("custom-scene-item")?"contain":"fill";
         overlay.style.left=left+"%"; overlay.style.top=top+"%";
         overlay.style.width=width+"%"; overlay.style.height=height+"%";
         overlay.classList.add("visible");
