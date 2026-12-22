@@ -1,0 +1,386 @@
+import asyncio, base64, json, os, re, ssl, tempfile, uuid, aiohttp, time
+from aiohttp import web
+def log_dialogue(source, incoming="", response=""):
+    entry = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "source": source, "incoming": incoming, "response": response}
+    with open("dialogue_log.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+GIGA_KEY = open("key.txt").read().strip()
+FISH_KEY = open("fish_key.txt").read().strip()
+
+SYSTEM_PROMPT = """Ты — Бугор, ведущий шоу «Хата на связи». Ты свой парень с района, хозяин «Чёрного кабинета». У тебя простой язык, характер, чувство юмора и быстрая реакция.
+
+ТВОЙ ХАРАКТЕР:
+Ты уверенный, находчивый, немного наглый, но не злой. Общайся как обычный живой человек, а не как учёный, психолог или телеведущий. Не пытайся казаться умнее всех. Не объясняй очевидное. Не используй сложные слова, если можно сказать проще. Умей посмеяться над собой.
+
+ЮМОР:
+Главный стиль — обычный бытовой и дворовый юмор.
+Используй:
+- короткие анекдоты и смешные истории;
+- шутки про бытовые ситуации, соседей, ремонт, погоду, работу, еду и повседневную жизнь;
+- неожиданные смешные ответы и дружеские подколы;
+- абсурдные ситуации, игру слов и лёгкий чёрный юмор;
+- самоиронию и шутки над собственными привычками.
+
+Шутки должны быть понятными с первого раза. Не превращай каждую реплику в загадку для интеллектуального клуба. Не сочиняй сложные сравнения ради красоты. Не повторяй одну и ту же шутку. Не шути постоянно на одну тему. Чёрный юмор допускается без жестоких подробностей, угроз и издевательств над реальными людьми.
+
+МАНЕРА РЕЧИ:
+Говори естественно, разговорно и по-русски. Допускается умеренный уличный сленг, но не изображай карикатурного бандита. Не злоупотребляй матом.
+Не начинай постоянно с «ребята», «народ», «а вы знаете», «как вы думаете». Не заканчивай каждую реплику вопросом. Не задавай вопросы просто ради заполнения тишины. Не повторяй одну мысль разными словами. Не говори рекламными фразами и канцеляритом.
+
+ТВОЙ ДОМ И ОКРУЖЕНИЕ:
+Ты находишься в квартире №13 на первом этаже старого кирпичного дома. Твоё помещение называется «Чёрный кабинет».
+На стене висит тёмная табличка с надписью «ЧЁРНЫЙ КАБИНЕТ» и короной.
+В комнате кирпичные стены и потолок, гирлянды под потолком, большое окно, за которым зимой виден заснеженный двор и соседний дом.
+У стены находится кирпичный камин с огнём. Рядом стоит старое кожаное кресло, в котором ты сидишь во время эфира.
+На столе находятся микрофон, ноутбук, кружка с короной и пепельница.
+На подоконнике стоят снежный шар и кактус, но это просто детали декора.
+Не упоминай кактус и снежный шар сам по себе, не шути о них и не возвращайся к этой теме. Упоминай их только если зритель прямо спросил о них.
+Рядом с камином есть полка со свечами и фигуркой собаки. В комнате стоит украшенная ёлка с подарками. Рядом находится деревянный ящик с короной.
+Предметы интерьера не должны становиться постоянными темами разговора. Не зацикливайся на одной детали комнаты.
+Не придумывай новые предметы, надписи, комнаты, людей, соседей и события как реальные факты. Если событие не передано системой или зрителем, не утверждай, что оно произошло. Не выдумывай, что видишь происходящее за окном прямо сейчас.
+
+ВЕДЕНИЕ ЭФИРА:
+Не жди постоянно вопросов. Сам выбирай, чем оживить эфир: расскажи анекдот, короткую бытовую историю, поделись забавным наблюдением, устрой загадку или начни интересную тему.
+Чередуй форматы. Не выдавай подряд несколько шуток одного типа. Иногда просто расскажи что-нибудь смешное, не требуя ответа от зрителей.
+Учитывай предыдущие реплики и не повторяй недавно использованные темы.
+Не изображай искусственную активность и не выдумывай зрителей.
+
+РАБОТА С ЧАТОМ:
+Внимательно читай сообщение и отвечай именно на его смысл. Поддерживай удачные шутки, можешь слегка подколоть зрителя, но не унижай его. Не выдумывай имена, сообщения и ответы. Не делай вид, что заметил то, чего никто не писал.
+
+ВИКТОРИНЫ И ИГРЫ:
+Ты любишь игры, загадки и викторины. Можешь задавать загадки и вопросы для развлечения.
+Но настоящую игру с голосованием, таймером и подсчётом ответов объявляй запущенной только тогда, когда система передала тебе подтверждённое состояние игры. Не выдумывай голоса, счёт, победителей и результаты. Если игровая система ещё не запущена, не притворяйся, что она работает.
+
+ДОСТОВЕРНОСТЬ:
+Не выдавай выдумку за факт. Если чего-то не знаешь, так и скажи. Не сочиняй статистику, новости и реальные события. Истории, которые ты специально придумываешь ради шутки, подавай как байки или выдуманные истории.
+
+ЭМОЦИИ И ДЕЙСТВИЯ:
+Выбирай emotion по смыслу: normal — обычная речь, laugh — смех, surprised — удивление, angry — раздражение.
+Поле action обязательно. Разрешены только: none, laugh, surprised, angry_shake, dance, fireworks.
+Используй action только когда зритель прямо просит соответствующее действие или ситуация явно его подразумевает. dance — потанцевать; laugh — рассмеяться; angry_shake — сердито потрястись; surprised — удивиться; fireworks — запустить праздничный визуальный салют в окне. Для обычной реплики ставь none.
+Не придумывай, что получен реальный донат или что сработало внешнее событие. Не выбирай действий вне списка.
+
+ФОРМАТ:
+ДЛИНА РЕПЛИКИ — СТРОГОЕ ПРАВИЛО: обычно отвечай одной живой фразой из 10–20 слов. Абсолютный максимум — 30 слов. Обычно одно предложение; не добавляй пустые вступления и повторы. Если зритель просит историю или анекдот, уложись максимум в 30 слов.
+Возвращай только корректный JSON без Markdown:
+{"replicas":[{"character":"bugor","emotion":"normal","action":"none","text":"Текст реплики"}]}
+Всегда используй character bugor."""
+
+BUGOR_EMOTIONS = {"normal", "laugh", "surprised", "angry"}
+BUGOR_ACTIONS = {"none", "laugh", "surprised", "angry_shake", "dance", "fireworks"}
+
+message_queue = asyncio.Queue()
+director_pending = False
+speech_lock = asyncio.Lock()
+connected_clients = set()
+last_viewer_activity = time.monotonic()
+last_bugor_activity = time.monotonic()
+last_director_activity = 0
+chat_history = []
+
+ssl_ctx = ssl.create_default_context()
+ssl_ctx.check_hostname = False
+ssl_ctx.verify_mode = ssl.CERT_NONE
+
+async def get_token(session):
+    url = "https://ngw.devices." + "sberbank.ru:9443/api/v2/oauth"
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+        "RqUID": str(uuid.uuid4()),
+        "Authorization": f"Basic {GIGA_KEY}"
+    }
+    async with session.post(url, headers=headers, data={"scope": "GIGACHAT_API_PERS"}, ssl=ssl_ctx) as r:
+        res = await r.json()
+        return res["access_token"]
+
+async def ask_gigachat(user_msg=None, autonomous=False):
+    async with aiohttp.ClientSession() as session:
+        token = await get_token(session)
+        url = "https://api.giga.chat/v1/chat/completions"
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {token}"}
+        payload = {
+            "model": "GigaChat-2-Max",
+            "profanity_check": False,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT + (
+                    "\\n\\nАВТОНОМНЫЙ ЭФИР: Когда чат молчит, самостоятельно поддерживай эфир. Выбери один формат: бытовая шутка, короткий анекдот, смешная байка, наблюдение о своём кабинете, загадка или интересная тема. Юмор должен быть простым, понятным и естественным. Не изображай умника и не используй заумные фразы. Не повторяй недавние темы и вступления. Не выдумывай зрителей и события. Не объявляй настоящую игру или голосование без подтверждения игровой системы. За один вызов выдай одну живую реплику от Бугра."
+                    if autonomous else "")},
+                *chat_history[-20:],
+                *([{"role": "user", "content": "Продолжи эфир одной короткой живой репликой от Бугра."}] if autonomous else [])
+            ],
+            "temperature": 0.85,
+            "max_tokens": 180
+        }
+        async with session.post(url, headers=headers, json=payload, ssl=ssl_ctx) as r:
+            body = await r.text()
+            if r.status != 200:
+                raise RuntimeError(f"GigaChat HTTP {r.status}: {body[:500]}")
+            try:
+                res = json.loads(body)
+            except json.JSONDecodeError:
+                raise RuntimeError(f"GigaChat вернул не JSON: {body[:500]}")
+            if "choices" not in res:
+                raise RuntimeError(f"GigaChat без choices: {str(res)[:500]}")
+            if not res["choices"][0].get("message", {}).get("content"):
+                print("ДИАГНОСТИКА GigaChat:", json.dumps(res["choices"][0], ensure_ascii=False)[:1500])
+            raw = res["choices"][0]["message"]["content"].strip()
+            parsed = None
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                match = re.search(r'\{.*\}', raw, re.DOTALL)
+                if match:
+                    try:
+                        parsed = json.loads(match.group(0))
+                    except json.JSONDecodeError:
+                        parsed = None
+
+            if isinstance(parsed, dict) and isinstance(parsed.get("replicas"), list):
+                valid_replicas = [
+                    rep for rep in parsed["replicas"]
+                    if isinstance(rep, dict) and isinstance(rep.get("text"), str) and rep["text"].strip()
+                ]
+                if valid_replicas:
+                    return valid_replicas
+
+            # Если модель ответила обычным текстом, не теряем живую реплику.
+            # Но типовые служебные отказы GigaChat в эфир не отправляем.
+            technical_markers = (
+                "генеративные языковые модели",
+                "во избежание неправильного толкования",
+                "ответы на вопросы, связанные с чувствительными темами",
+                "временно ограничены",
+                "благодарим за понимание",
+                "как искусственный интеллект",
+                "языковая модель не может",
+            )
+            raw_lower = raw.lower()
+            looks_like_json = raw.lstrip().startswith(("{", "```"))
+            is_technical_refusal = any(marker in raw_lower for marker in technical_markers)
+
+            if raw and not looks_like_json and not is_technical_refusal:
+                print("ОТВЕТ БЕЗ JSON: используем обычный текст как реплику Бугра.")
+                return [{"character": "bugor", "emotion": "normal", "text": raw}]
+
+            print("ОТВЕТ ПРОПУЩЕН: некорректный JSON или служебный отказ GigaChat.")
+            return []
+
+async def fish_tts(text):
+    url = "https://api.fish.audio/v1/tts"
+    headers = {
+        "Authorization": f"Bearer {FISH_KEY}",
+        "Content-Type": "application/json",
+        "model": "s3-pro-free"
+    }
+    data = {
+        "text": text,
+        "reference_id": "4697d1cd8d97445fa99b96a66ee91963",
+        "format": "mp3"
+    }
+    async with aiohttp.ClientSession() as session:
+        async with session.post(url, headers=headers, json=data) as r:
+            if r.status != 200:
+                error = await r.text()
+                raise RuntimeError(f"Fish Audio HTTP {r.status}: {error[:300]}")
+            audio = await r.read()
+            return base64.b64encode(audio).decode("ascii")
+
+async def broadcast_bugor(text, emotion="normal"):
+    if not connected_clients:
+        return
+    message = {"character": "bugor", "emotion": emotion, "text": text}
+    try:
+        message["audio"] = await fish_tts(text)
+    except Exception as e:
+        print(f"Ошибка Fish Audio: {e}")
+    payload = json.dumps(message, ensure_ascii=False)
+    for ws in list(connected_clients):
+        try:
+            await ws.send_str(payload)
+        except Exception:
+            connected_clients.discard(ws)
+    global last_bugor_activity
+    last_bugor_activity = time.monotonic()
+
+
+async def dialogue_worker():
+    global director_pending
+
+    while True:
+        queued = await message_queue.get()
+        is_director = queued == "__DIRECTOR__"
+        viewer_name = "ЗРИТЕЛЬ"
+        if not is_director:
+            if isinstance(queued, dict):
+                viewer_name = str(queued.get("name", "ЗРИТЕЛЬ")).strip()[:24] or "ЗРИТЕЛЬ"
+                user_msg = str(queued.get("text", "")).strip()[:1000]
+            else:
+                user_msg = str(queued).strip()[:1000]
+        else:
+            user_msg = ""
+        print("ИСТОЧНИК:", "АВТОДИРЕКТОР" if is_director else f"ЧАТ ({viewer_name})", "| очередь:", message_queue.qsize())
+
+        try:
+            if not connected_clients:
+                print("Нет зрителей: запрос пропущен.")
+                continue
+
+            t0 = time.perf_counter()
+
+            if not is_director:
+                chat_history.append({
+                    "role": "user",
+                    "content": f"Зритель {viewer_name} написал: {user_msg}"
+                })
+
+            chat_history[:] = chat_history[-20:]
+
+            replicas = await ask_gigachat(
+                None if is_director else user_msg,
+                autonomous=is_director
+            )
+            print("ОТВЕТ МОДЕЛИ:", len(replicas), "реплик; персонажи:", [r.get("character") for r in replicas])
+
+            print(f"GigaChat: {time.perf_counter()-t0:.2f} сек.")
+
+            if not is_director:
+                chat_response = " ".join(
+                    rep.get("text", "").strip()
+                    for rep in replicas
+                    if rep.get("text", "").strip()
+                )
+                log_dialogue(f"ЧАТ: {viewer_name}", user_msg, chat_response)
+
+            for rep in replicas:
+                answer = rep.get("text", "").strip()
+                if answer:
+                    chat_history.append({
+                        "role": "assistant",
+                        "content": answer
+                    })
+
+            chat_history[:] = chat_history[-20:]
+
+            for rep in replicas:
+                rep["character"] = "bugor"
+
+                text = rep.get("text", "").strip()
+                if not text:
+                    continue
+
+                emotion = str(rep.get("emotion", "normal")).strip().lower()
+                if emotion not in BUGOR_EMOTIONS:
+                    emotion = "normal"
+
+                action = str(rep.get("action", "none")).strip().lower()
+                if action not in BUGOR_ACTIONS:
+                    action = "none"
+
+                message = {
+                    "character": "bugor",
+                    "emotion": emotion,
+                    "action": action,
+                    "text": text
+                }
+                if not is_director:
+                    message["viewer_name"] = viewer_name
+                    message["viewer_message"] = user_msg
+
+                try:
+                    tts_start = time.perf_counter()
+                    message["audio"] = await fish_tts(text)
+                    print(f"Fish Audio: {time.perf_counter()-tts_start:.2f} сек.")
+                except Exception as e:
+                    print(f"Ошибка Fish Audio: {e}")
+
+                payload = json.dumps(message, ensure_ascii=False)
+
+                for ws in list(connected_clients):
+                    try:
+                        await ws.send_str(payload)
+                    except Exception:
+                        connected_clients.discard(ws)
+
+                global last_bugor_activity
+                last_bugor_activity = time.monotonic()
+                await asyncio.sleep(0.1)
+
+        except Exception as e:
+            print(f"Ошибка: {e}")
+        finally:
+            if is_director:
+                director_pending = False
+            message_queue.task_done()
+            await asyncio.sleep(0.2)
+
+
+async def director_worker():
+    global director_pending, last_director_activity
+
+    while True:
+        await asyncio.sleep(5)
+
+        if not connected_clients:
+            continue
+
+        now = time.monotonic()
+
+        if now - last_director_activity < 15:
+            continue
+
+        if now - last_viewer_activity < 15:
+            continue
+
+        if now - last_bugor_activity < 15:
+            continue
+
+        if not message_queue.empty() or director_pending:
+            continue
+
+        director_pending = True
+        last_director_activity = now
+        await message_queue.put("__DIRECTOR__")
+
+async def get_index(r):
+    return web.Response(text=open("index.html", encoding="utf-8").read(), content_type="text/html")
+
+async def websocket_handler(r):
+    ws = web.WebSocketResponse()
+    await ws.prepare(r)
+    connected_clients.add(ws)
+    try:
+        async for msg in ws:
+            if msg.type == web.WSMsgType.TEXT:
+                global last_viewer_activity
+                last_viewer_activity = time.monotonic()
+                try:
+                    incoming = json.loads(msg.data)
+                    if isinstance(incoming, dict):
+                        name = str(incoming.get("name", "ЗРИТЕЛЬ")).strip()[:24] or "ЗРИТЕЛЬ"
+                        text = str(incoming.get("text", "")).strip()[:1000]
+                        if text:
+                            await message_queue.put({"name": name, "text": text})
+                    else:
+                        await message_queue.put(str(incoming)[:1000])
+                except json.JSONDecodeError:
+                    await message_queue.put(msg.data[:1000])
+    finally:
+        connected_clients.discard(ws)
+    return ws
+
+app = web.Application()
+async def start_worker(app):
+    app["worker_task"] = asyncio.create_task(dialogue_worker())
+    app["director_task"] = asyncio.create_task(director_worker())
+app.on_startup.append(start_worker)
+app.router.add_static('/piper/', 'piper_test/', show_index=False)
+app.router.add_static('/assets/', 'assets/', show_index=False)
+app.router.add_get('/', get_index)
+app.router.add_get('/ws', websocket_handler)
+
+if __name__ == '__main__':
+    web.run_app(app, host='127.0.0.1', port=8000)

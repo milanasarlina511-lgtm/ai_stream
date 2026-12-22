@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Хата на связи — Тест сцены</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#08090d; color:#fff; font-family:Arial,sans-serif; }
+        body { display:flex; flex-direction:column; }
+        #stage {
+            position:relative; width:100%; max-width:none; height:auto; min-height:0; flex:1 1 auto;
+            background:#17191d url('/assets/room_wall.png') center center / cover no-repeat;
+            display:flex; justify-content:space-around; align-items:flex-end; padding-bottom:0;
+            border:0; overflow:hidden;
+        }
+        .character {
+            width: 30%; max-width: 150px; height: 210px; border-radius: 20px;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; position: relative; transition: transform 0.2s;
+        }
+        #char-vesely { background: #e63946; }
+        #char-bugor { position: absolute; left: 50%; bottom: 34%; transform: translateX(-50%); background: transparent; width: 58.5%; max-width: none; height: auto; border-radius: 0; z-index: 5; }
+        #char-bugor.active { box-shadow: none; }
+        #char-bugor img { display: block; width: 100%; height: auto; object-fit: contain; object-position: bottom; }
+
+        #bugor-motion {
+            width:100%;
+            transform-origin:50% 100%;
+            animation:bugorBreath 3.8s ease-in-out infinite;
+            will-change:transform;
+        }
+        #bugor-image {
+            display:block;
+            width:100%;
+            height:auto;
+            object-fit:contain;
+            object-position:bottom;
+        }
+
+        @keyframes bugorBreath {
+            0%, 100% { transform: translateY(0) scale(1, 1); }
+            50% { transform: scale(1.006, 1.01); }
+        }
+
+        .active { box-shadow: 0 0 20px rgba(255,255,255,0.5); }
+        .mouth { position: absolute; left: 58%; top: 51%; transform: translate(-50%, -50%); width: 18px; height: 5px; margin: 0; background: #5b2525; border-radius: 50%; z-index: 5;
+            width: 38px; height: 5px; background: #5b2525;
+            border-radius: 10px; margin-top: 20px; transition: height 0.05s;
+        }
+        #chat-panel {
+            flex:0 0 auto; width:100%; padding:9px 12px max(10px, env(safe-area-inset-bottom));
+            background:rgba(15,16,21,.98); border-top:1px solid rgba(255,255,255,.12);
+        }
+        #viewer-comment {
+            display:none; position:absolute; left:12%; right:12%; top:3%; bottom:auto; z-index:6;
+            width:76%; max-width:400px; margin:auto; padding:6px 9px;
+            border-radius:12px; background:linear-gradient(120deg,rgba(8,18,35,.94),rgba(22,10,37,.92));
+            border:1px solid rgba(70,225,255,.8);
+            box-shadow:0 0 7px rgba(0,220,255,.55), inset 0 0 12px rgba(139,70,255,.16), 0 3px 18px #0009;
+            pointer-events:none;
+        }
+        #viewer-comment-name { color:#64eaff; font-size:10px; font-weight:900; margin-bottom:2px; letter-spacing:.65px; text-shadow:0 0 8px #00cfff; }
+        #viewer-comment-text { color:#f4f8ff; font-size:12px; line-height:1.22; overflow-wrap:anywhere; }
+        #chat-form { display:flex; gap:8px; width:100%; align-items:center; }
+        #viewer-name {
+            width:36%; max-width:130px; min-width:86px; flex:0 1 36%;
+            padding:12px 9px; border:0; border-radius:22px; background:#292b32; color:#fff; font-size:13px;
+        }
+        #msgInput {
+            flex:1; min-width:0; padding:13px 15px; border:0; border-radius:24px;
+            background:#292b32; color:#fff; font-size:16px; outline:none;
+        }
+        #msgInput::placeholder { color:#aeb0b8; }
+        #send-button {
+            flex:0 0 auto; padding:13px 17px; border:0; border-radius:22px;
+            background:#ffb703; color:#171717; font-size:15px; font-weight:800;
+        }
+        @media (min-width:700px) {
+            #chat-panel { padding-left:max(16px, calc((100% - 760px)/2)); padding-right:max(16px, calc((100% - 760px)/2)); }
+            #stage { max-height:calc(100vh - 68px); }
+        }
+    
+#subtitle-words {
+    display: none;
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    top: 14%; /* фактическая позиция выставляется над головой при начале речи */
+    transform: translateX(-50%);
+    width: 78%;
+    max-width: 78%;
+    height: 54px;
+    box-sizing: border-box;
+    overflow: hidden;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0 0.28em;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: rgba(18, 13, 8, .78);
+    border: 1px solid rgba(255,190,75,.38);
+    box-shadow: 0 2px 14px rgba(255,145,35,.13);
+    color: #ffe2a1;
+    text-align: center;
+    font-size: clamp(13px, 2.7vw, 18px);
+    line-height: 1.2;
+    font-weight: 600;
+    pointer-events: none;
+}
+/* Небольшой хвостик облачка вместо длинной линии через лицо */
+#subtitle-words { overflow: visible; position: absolute; }
+#subtitle-words::after {
+    content: "";
+    position: absolute;
+    left: 54%;
+    bottom: -7px;
+    width: 13px;
+    height: 13px;
+    background: rgba(18, 13, 8, .92);
+    border-right: 1px solid rgba(255,255,255,.25);
+    border-bottom: 1px solid rgba(255,255,255,.25);
+    transform: rotate(45deg);
+    border-radius: 0 0 3px 0;
+    z-index: -1;
+}
+/* Две короткие звуковые дуги рядом со ртом */
+#subtitle-pointer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    display: none;
+    overflow: visible;
+    pointer-events: none;
+}
+#subtitle-pointer path {
+    fill:none; stroke:#ffcf4a; stroke-width:.25; stroke-linecap:round;
+    filter:drop-shadow(0 0 1px rgba(0,0,0,.7));
+    transform-box:fill-box; transform-origin:center;
+    opacity:var(--wave-opacity, .35);
+    transform:scale(var(--wave-scale, .72));
+}
+#subtitle-pointer path:nth-child(2) { opacity:calc(var(--wave-opacity, .35) * .72); }
+#subtitle-words .subtitle-word {
+    opacity: 0;
+    animation: subtitleWordIn .16s ease-out forwards;
+}
+@keyframes subtitleWordIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+#stage:fullscreen { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; border:0; flex:none; }
+        #stage:fullscreen #desk-front { width:100%; height:100%; }
+        #stream-fullscreen-button { flex:0 0 auto; padding:12px 13px; border:1px solid rgba(255,255,255,.2); border-radius:22px; background:#30343d; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
+    #desk-front { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 62%; z-index:2; pointer-events:none; }
+
+#fire-effect {
+ transform:rotate(-1deg);
+ position:absolute;
+ left:3%;
+ top:44%;
+ width:31%;
+ height:18%;
+ object-fit:contain;
+ z-index:1;
+ pointer-events:none;
+ transform-origin:50% 100%;
+ animation:fireFlicker .45s ease-in-out infinite alternate;
+}
+@keyframes fireFlicker {
+ from { transform:rotate(-3deg) skewX(-0.7deg); opacity:.88; }
+ 50% { transform:rotate(-3deg) skewX(0.5deg); opacity:1; }
+ to { transform:rotate(-3deg) skewX(-0.5deg); opacity:.92; }
+}
+ to { transform:scale(1.02,1.04) skewX(0.5deg); opacity:1; }
+}
+
+
+/* Слои комнаты и персонажа. Бугор находится поверх кресла, но за столом. */
+#fire-effect, #desk-front { display:none !important; }
+#char-bugor { display:flex; z-index:3; pointer-events:none; }
+#char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
+/* Геометрия комнаты под композицию 9:16 из макета Canva. */
+#room-window-view {
+    position:absolute; left:20.7%; top:19.8%; width:70.5%; height:40.5%;
+    object-fit:cover; object-position:center; z-index:1; pointer-events:none;
+}
+#window-fx {
+    position:absolute; left:20.7%; top:19.8%; width:70.5%; height:40.5%;
+    z-index:2; pointer-events:none;
+}
+#room-window-frame {
+    position:absolute; left:18%; top:16.5%; width:75%; height:45.3%;
+    object-fit:fill; object-position:center; z-index:3; pointer-events:none;
+}
+#room-chair {
+    position:absolute; left:12.5%; bottom:-8%; width:75%; height:75%;
+    object-fit:contain; object-position:center bottom; z-index:4; pointer-events:none;
+}
+#char-bugor { display:flex; z-index:5; pointer-events:none; }
+#char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
+#room-table {
+    position:absolute; left:0; bottom:0; width:100%; height:46%;
+    object-fit:cover; object-position:center bottom; z-index:6; pointer-events:none;
+}
+
+/* Простые выразительные движения цельного PNG; риг отдельных частей добавим следующим этапом. */
+#char-bugor.is-speaking #bugor-motion { animation:bugorSpeaking .34s ease-in-out infinite; }
+#char-bugor.action-laugh #bugor-motion { animation:bugorLaugh .42s ease-in-out 5; }
+#char-bugor.action-angry_shake #bugor-motion { animation:bugorAngryShake .11s linear 15; }
+#char-bugor.action-dance #bugor-motion { animation:bugorDance .38s ease-in-out 8; }
+#char-bugor.action-surprised #bugor-motion { animation:bugorSurprised .58s ease-out 1; }
+
+@keyframes bugorSpeaking {
+    0%,100% { transform:translateY(0) scale(1,1); }
+    50% { transform:translateY(-2px) scale(1.012,1.008); }
+}
+@keyframes bugorLaugh {
+    0%,100% { transform:rotate(0) translateY(0); }
+    25% { transform:rotate(-2.2deg) translateY(-3px); }
+    75% { transform:rotate(2.2deg) translateY(-2px); }
+}
+@keyframes bugorAngryShake {
+    0%,100% { transform:translateX(0) rotate(0); }
+    25% { transform:translateX(-2px) rotate(-1.5deg); }
+    75% { transform:translateX(2px) rotate(1.5deg); }
+}
+@keyframes bugorDance {
+    0%,100% { transform:rotate(0) translateY(0); }
+    25% { transform:rotate(-3deg) translateY(-4px); }
+    75% { transform:rotate(3deg) translateY(-4px); }
+}
+@keyframes bugorSurprised {
+    0% { transform:translateY(0) scale(1); }
+    35% { transform:translateY(-7px) scale(1.055); }
+    70% { transform:translateY(1px) scale(.99); }
+    100% { transform:translateY(0) scale(1); }
+}
+#subtitle-pointer { z-index:5; }
+#subtitle-words { z-index:6; }
+#viewer-comment { z-index:7; }
+
+</style>
+</head>
+<body>
+
+<div id="stage">
+    <img id="room-window-view" src="/assets/room_window_night.png" alt="">
+    <canvas id="window-fx" aria-hidden="true"></canvas>
+    <img id="room-chair" src="/assets/room_chair.png" alt="">
+    <img id="room-window-frame" src="/assets/room_window_frame.png" alt="">
+    <img id="room-table" src="/assets/room_table.png" alt="">
+    <div id="char-bugor" class="character">
+        <div id="bugor-motion">
+            <img id="bugor-image" src="/assets/bugor_open_closed.png" alt="Бугор">
+        </div>
+    </div>
+    <img id="desk-front" src="/assets/desk_front.png" alt="">
+    <svg id="subtitle-pointer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path id="subtitle-pointer-line" d=""></path>
+        <path id="subtitle-pointer-wave2" d=""></path>
+    </svg>
+    <div id="subtitle-words"></div>
+    <div id="viewer-comment">
+        <div id="viewer-comment-name"></div>
+        <div id="viewer-comment-text"></div>
+    </div>
+</div>
+
+<div id="chat-panel">
+    <form id="chat-form" onsubmit="sendMsg(); return false;">
+        <input id="viewer-name" type="text" value="МИСТЕР КОРАБЛЬ" maxlength="24" aria-label="Имя зрителя">
+        <input type="text" id="msgInput" placeholder="Написать комментарий..." autocomplete="off">
+        <button id="send-button" type="submit">Отправить</button>
+        <button id="stream-fullscreen-button" type="button" onclick="enterStreamFullscreen()">⛶ Стрим</button>
+    </form>
+</div>
+
+<script src="/piper/vendor/ort/ort.wasm.min.js"></script>
+<script src="/piper/vendor/phonemize/piper_phonemize.js"></script>
+<script src="/piper/piper-browser.js"></script>
+<script>
+    async function enterStreamFullscreen() {
+        const stage = document.getElementById("stage");
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else if (stage.requestFullscreen) {
+                await stage.requestFullscreen();
+            } else {
+                alert("Полный экран не поддерживается этим браузером.");
+            }
+        } catch (error) {
+            console.error("Не удалось включить полный экран:", error);
+            alert("Браузер не разрешил полный экран. Нажми кнопку ещё раз.");
+        }
+    }
+
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onopen = () => console.log("WebSocket: соединение с сервером установлено");
+    ws.onerror = (event) => console.error("WebSocket: ошибка соединения", event);
+    ws.onclose = (event) => console.warn("WebSocket: соединение закрыто", event.code, event.reason);
+    let audioCtx, analyser, dataArray;
+
+    // Разблокируем звук первым касанием страницы, а не только кнопкой отправки.
+    let audioUnlockStarted = false;
+    async function unlockAudio() {
+        if (audioUnlockStarted) return;
+        audioUnlockStarted = true;
+        try {
+            initAudio();
+            if (audioCtx.state === "suspended") await audioCtx.resume();
+            console.log("Аудио браузера:", audioCtx.state);
+        } catch (error) {
+            audioUnlockStarted = false;
+            console.error("Не удалось разблокировать звук:", error);
+        }
+    }
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
+    const voiceFiles = {
+        bugor: {onnx: "/piper/ru_RU-ruslan-medium.onnx", config: "/piper/ru_RU-ruslan-medium.onnx.json"},
+    };
+    const voiceEngines = {};
+    let voicesLoading = null;
+    async function loadVoices() {
+        if (voicesLoading) return voicesLoading;
+        voicesLoading = (async () => {
+            for (const [name, files] of Object.entries(voiceFiles)) {
+                voiceEngines[name] = await Piper.createEngine(files.onnx, files.config);
+            }
+            await Piper.getPhonemizer();
+        })();
+        return voicesLoading;
+    }
+    let currentMouth = null;
+    const queue = [];
+    let isPlaying = false;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+            animateMouth();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        // Звук разблокируется первым нажатием на отправку комментария.
+    }
+
+    function sendMsg() {
+        const input = document.getElementById('msgInput');
+        const text = input.value.trim();
+        if (!text || ws.readyState !== WebSocket.OPEN) return;
+        // Первое нажатие на «Отправить» одновременно разрешает браузеру звук.
+        if (!audioCtx) initAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const name = (document.getElementById('viewer-name').value.trim() || "ЗРИТЕЛЬ").toUpperCase();
+        ws.send(JSON.stringify({name, text}));
+        input.value = '';
+        input.focus();
+    }
+
+    function showViewerComment(name, text) {
+        const card = document.getElementById("viewer-comment");
+        document.getElementById("viewer-comment-name").textContent = name;
+        document.getElementById("viewer-comment-text").textContent = text;
+        card.style.display = "block";
+    }
+
+    ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        queue.push(data);
+        if (!isPlaying) playNext();
+    };
+
+    
+let subtitleFrameId = null;
+
+function showWordSubtitles(text, duration, startAt) {
+    const box = document.getElementById("subtitle-words");
+    const words = (text || "").trim().split(/\s+/).filter(Boolean);
+
+    if (subtitleFrameId !== null) {
+        cancelAnimationFrame(subtitleFrameId);
+        subtitleFrameId = null;
+    }
+    box.replaceChildren();
+
+    if (!words.length) {
+        box.style.display = "none";
+        document.getElementById("subtitle-pointer").style.display = "none";
+        return;
+    }
+
+    // Оценка слогов задаёт относительное время появления каждого слова.
+    const getWeight = (word) => {
+        const clean = word.toLowerCase().replace(/[^а-яёa-z0-9]/gi, "");
+        const syllables = (clean.match(/[аеёиоуыэюяaeiouy]/gi) || []).length;
+        return Math.max(1, syllables);
+    };
+
+    const items = [];
+    let phraseIndex = 0;
+    let phraseLength = 0;
+    let totalWeight = 0;
+
+    for (const word of words) {
+        const weight = getWeight(word);
+        items.push({ word, phraseIndex, weight });
+        phraseLength++;
+        totalWeight += weight;
+
+        if (phraseLength >= 5 || /[.!?…,:;]$/.test(word)) {
+            phraseIndex++;
+            phraseLength = 0;
+        }
+    }
+
+    let elapsedWeight = 0;
+    for (const item of items) {
+        item.at = Math.max(0, duration) * elapsedWeight / Math.max(1, totalWeight);
+        elapsedWeight += item.weight;
+    }
+
+    let nextIndex = 0;
+    let visiblePhrase = -1;
+    box.style.display = "flex";
+    updateSubtitlePointer();
+
+    function updateSubtitlePointer() {
+        const stage = document.getElementById("stage");
+        const character = document.getElementById("char-bugor");
+        const stageRect = stage.getBoundingClientRect();
+        const boxRect = box.getBoundingClientRect();
+        const characterRect = character.getBoundingClientRect();
+
+        if (!stageRect.width || !stageRect.height || !characterRect.width || !characterRect.height) return;
+
+        // Субтитры привязаны к верхней границе персонажа, а не к потолку сцены.
+        const subtitleTop = characterRect.top - stageRect.top - box.offsetHeight - 12;
+        box.style.top = `${Math.max(6, subtitleTop / stageRect.height * 100)}%`;
+
+        // Звуковые дуги располагаются сбоку от рта, не пересекают лицо.
+        const mouthX = (characterRect.left + characterRect.width * 0.58 - stageRect.left) / stageRect.width * 100;
+        const mouthY = (characterRect.top + characterRect.height * 0.43 - stageRect.top) / stageRect.height * 100 - 3;
+        const wave = document.getElementById("subtitle-pointer-line");
+        const wave2 = document.getElementById("subtitle-pointer-wave2");
+        wave.setAttribute("d", `M ${mouthX + 2.2} ${mouthY - 1.8} Q ${mouthX + 5.2} ${mouthY} ${mouthX + 2.2} ${mouthY + 1.8}`);
+        wave2.setAttribute("d", `M ${mouthX + 4.5} ${mouthY - 3.2} Q ${mouthX + 9.5} ${mouthY} ${mouthX + 4.5} ${mouthY + 3.2}`);
+        document.getElementById("subtitle-pointer").style.display = "block";
+    }
+
+    function tick() {
+        const elapsed = Math.max(0, audioCtx.currentTime - startAt);
+
+        while (nextIndex < items.length && items[nextIndex].at <= elapsed) {
+            const item = items[nextIndex];
+
+            if (item.phraseIndex !== visiblePhrase) {
+                box.replaceChildren();
+                visiblePhrase = item.phraseIndex;
+            }
+
+            const span = document.createElement("span");
+            span.className = "subtitle-word";
+            span.textContent = item.word;
+            box.appendChild(span);
+            nextIndex++;
+        }
+
+        if (nextIndex < items.length) {
+            subtitleFrameId = requestAnimationFrame(tick);
+        } else {
+            subtitleFrameId = null;
+        }
+    }
+
+    subtitleFrameId = requestAnimationFrame(tick);
+}
+function createWindowEffects() {
+    const canvas = document.getElementById("window-fx");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return { fireworks() {} };
+
+    let width = 1;
+    let height = 1;
+    let flakes = [];
+    let sparks = [];
+
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, rect.width);
+        height = Math.max(1, rect.height);
+        canvas.width = Math.max(1, Math.round(width * dpr));
+        canvas.height = Math.max(1, Math.round(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        flakes = Array.from({ length: 24 }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: 0.7 + Math.random() * 1.35,
+            speed: 0.45 + Math.random() * 0.85,
+            drift: (Math.random() - 0.5) * 0.42,
+            phase: Math.random() * Math.PI * 2
+        }));
+    }
+
+    function fireworks() {
+        const colors = ["#ffe29a", "#ffffff", "#ff9ccf", "#9cecff"];
+        for (let burst = 0; burst < 3; burst++) {
+            const cx = width * (0.18 + Math.random() * 0.64);
+            const cy = height * (0.16 + Math.random() * 0.48);
+            const count = 24;
+            for (let i = 0; i < count; i++) {
+                const angle = Math.PI * 2 * i / count;
+                const speed = 0.7 + Math.random() * 1.15;
+                sparks.push({
+                    x: cx, y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 42 + Math.random() * 16,
+                    maxLife: 58,
+                    color: colors[burst % colors.length],
+                    radius: 1 + Math.random() * 1.15
+                });
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, width, height);
+        const t = performance.now() / 1000;
+
+        ctx.fillStyle = "#ffffff";
+        for (const flake of flakes) {
+            flake.y += flake.speed;
+            flake.x += flake.drift + Math.sin(t + flake.phase) * 0.12;
+            if (flake.y > height + 3) {
+                flake.y = -3;
+                flake.x = Math.random() * width;
+            }
+            if (flake.x < -3) flake.x = width + 3;
+            if (flake.x > width + 3) flake.x = -3;
+            ctx.globalAlpha = 0.58;
+            ctx.beginPath();
+            ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        sparks = sparks.filter(spark => spark.life > 0);
+        for (const spark of sparks) {
+            spark.x += spark.vx;
+            spark.y += spark.vy;
+            spark.vy += 0.018;
+            spark.vx *= 0.985;
+            spark.life -= 1;
+            ctx.globalAlpha = Math.max(0, spark.life / spark.maxLife);
+            ctx.fillStyle = spark.color;
+            ctx.beginPath();
+            ctx.arc(spark.x, spark.y, spark.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(draw);
+    }
+
+    window.addEventListener("resize", resize, { passive: true });
+    resize();
+    requestAnimationFrame(draw);
+    return { fireworks };
+}
+
+const windowEffects = createWindowEffects();
+let bugorActionTimer = null;
+const bugorActionClasses = [
+    "action-laugh", "action-angry_shake", "action-dance", "action-surprised"
+];
+
+function setBugorSpeaking(speaking) {
+    document.getElementById("char-bugor")?.classList.toggle("is-speaking", Boolean(speaking));
+}
+
+function playBugorAction(action, emotion) {
+    const bugor = document.getElementById("char-bugor");
+    if (!bugor) return;
+
+    clearTimeout(bugorActionTimer);
+    bugor.classList.remove(...bugorActionClasses);
+
+    const requested = ["laugh", "angry_shake", "dance", "surprised", "fireworks"].includes(action)
+        ? action
+        : "none";
+    const emotionAction = {
+        laugh: "laugh",
+        surprised: "surprised",
+        angry: "angry_shake"
+    };
+    let selected = requested === "none" ? (emotionAction[emotion] || "none") : requested;
+
+    if (selected === "fireworks") {
+        windowEffects.fireworks();
+        selected = "surprised";
+    }
+    if (selected === "none") return;
+
+    bugor.classList.add("action-" + selected);
+    const duration = {
+        laugh: 2200,
+        angry_shake: 1700,
+        dance: 3100,
+        surprised: 700
+    }[selected] || 1200;
+
+    bugorActionTimer = setTimeout(() => {
+        bugor.classList.remove("action-" + selected);
+        bugorActionTimer = null;
+    }, duration);
+}
+
+async function playNext() {
+    if (queue.length === 0) {
+        isPlaying = false;
+        setBugorSpeaking(false);
+        document.querySelectorAll('.character').forEach(c => c.classList.remove('active'));
+        return;
+    }
+
+    isPlaying = true;
+    const item = queue.shift();
+
+    try {
+        if (!audioCtx) initAudio();
+        if (!item.audio) await loadVoices();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        document.querySelectorAll('.character').forEach(c => c.classList.remove('active'));
+        const charEl = document.getElementById(`char-${item.character}`);
+        if (charEl) charEl.classList.add('active');
+
+        currentMouth = document.getElementById(`mouth-${item.character}`);
+        if (item.viewer_name && item.viewer_message) {
+            showViewerComment(item.viewer_name, item.viewer_message);
+        }
+
+        let buffer;
+
+        if (item.audio) {
+            const binary = atob(item.audio);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            buffer = await audioCtx.decodeAudioData(bytes.buffer);
+            console.log("Fish Audio: MP3 загружен");
+        } else {
+            const engine = voiceEngines[item.character] || voiceEngines.bugor;
+            const ttsStart = performance.now();
+            const pcm = await engine.speak(item.text);
+            console.log("Piper: " + ((performance.now() - ttsStart) / 1000).toFixed(2) + " сек.");
+            buffer = audioCtx.createBuffer(1, pcm.length, engine.sampleRate);
+            buffer.getChannelData(0).set(pcm);
+        }
+
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        const subtitleStartAt = audioCtx.currentTime + 0.03;
+        showWordSubtitles(item.text, buffer.duration, subtitleStartAt);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+
+        source.onended = () => {
+            if (subtitleFrameId !== null) {
+                cancelAnimationFrame(subtitleFrameId);
+                subtitleFrameId = null;
+            }
+            document.getElementById("subtitle-words").replaceChildren();
+            document.getElementById("subtitle-words").style.display = "none";
+            document.getElementById("subtitle-pointer").style.display = "none";
+            if (item.viewer_name && item.viewer_message) {
+                document.getElementById("viewer-comment").style.display = "none";
+            }
+            if (item.character === "bugor") {
+                setBugorSpeaking(false);
+                bugorMouthOpen = false;
+                updateBugorImage();
+            }
+            if (currentMouth) currentMouth.style.height = '10px';
+            currentMouth = null;
+            playNext();
+        };
+
+        source.start(subtitleStartAt);
+        console.log("Бугор: аудио запущено, длительность", buffer.duration.toFixed(2), "сек.");
+        if (item.character === "bugor") {
+            setBugorSpeaking(true);
+            playBugorAction(item.action, item.emotion);
+            bugorMouthOpen = true;
+            updateBugorImage();
+        }
+    } catch (e) {
+        console.error("Ошибка озвучки:", e);
+        if (item.character === "bugor") {
+            setBugorSpeaking(false);
+            bugorMouthOpen = false;
+            updateBugorImage();
+        }
+        console.error("Ошибка озвучки:", e);
+        if (item.viewer_name && item.viewer_message) {
+            document.getElementById("viewer-comment").style.display = "none";
+        }
+        currentMouth = null;
+        playNext();
+    }
+}
+
+const bugorStates = {
+    open_closed: "/assets/bugor_open_closed.png",
+    open_talking: "/assets/bugor_open_talking.png",
+    blink_closed: "/assets/bugor_blink_closed.png",
+    blink_talking: "/assets/bugor_blink_talking.png"
+};
+Object.values(bugorStates).forEach(src => {
+    const image = new Image();
+    image.src = src;
+});
+let bugorMouthOpen = false;
+let bugorEyesClosed = false;
+
+function updateBugorImage() {
+    const state = (bugorEyesClosed ? "blink_" : "open_") +
+                  (bugorMouthOpen ? "talking" : "closed");
+    document.getElementById("bugor-image").src = bugorStates[state];
+}
+
+function blinkBugor() {
+    bugorEyesClosed = true;
+    updateBugorImage();
+    setTimeout(() => {
+        bugorEyesClosed = false;
+        updateBugorImage();
+        setTimeout(blinkBugor, 2500 + Math.random() * 2500);
+    }, 140);
+}
+setTimeout(blinkBugor, 1800);
+
+let mouthLevel = 0;
+function animateMouth() {
+    requestAnimationFrame(animateMouth);
+    if (!analyser || !isPlaying) return;
+    analyser.getByteTimeDomainData(dataArray);
+    let sum = 0;
+    for (let i = 0; i < dataArray.length; i++) {
+        const v = (dataArray[i] - 128) / 128;
+        sum += v * v;
+    }
+    const rms = Math.sqrt(sum / dataArray.length);
+    mouthLevel = mouthLevel * 0.45 + rms * 0.55;
+    const waveLevel = Math.min(1, mouthLevel * 12);
+    const waveSvg = document.getElementById("subtitle-pointer");
+    waveSvg?.style.setProperty("--wave-opacity", (0.18 + waveLevel * 0.82).toFixed(3));
+    waveSvg?.style.setProperty("--wave-scale", (0.72 + waveLevel * 0.42).toFixed(3));
+    const mouthOpen = mouthLevel >= 0.025;
+    if (mouthOpen !== bugorMouthOpen) {
+        bugorMouthOpen = mouthOpen;
+        updateBugorImage();
+    }
+}
+
+
+
+</script>
+</body>
+</html>

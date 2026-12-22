@@ -1,0 +1,20 @@
+fish_key*
+key.txt
+__pycache__/
+*.pyc
+*.mp3
+
+# Logs and temporary files
+dialogue_log.jsonl
+*.log
+
+# Backups
+*.bak
+*.bak*
+*.before_*
+*.before*
+
+# Test and preview files
+piper_test/
+previews/
+check.js
