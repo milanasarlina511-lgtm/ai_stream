@@ -204,9 +204,10 @@
 #char-bugor { display:flex; z-index:5; pointer-events:none; }
 #char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
 #room-table {
-    /* PNG целиком в пропорциональном масштабе; опущен к локтям, нижний край уходит за сцену и закрывает кресло. */
+    /* Верхняя кромка остаётся на месте; нижнюю часть PNG растягиваем вниз на 15%, закрывая кресло и обои. */
     position:absolute; left:-18.75%; bottom:-2%; width:137.5%; height:137.5%;
-    object-fit:contain; object-position:center bottom; z-index:6; pointer-events:none;
+    object-fit:contain; object-position:center bottom; transform:scaleY(1.15);
+    transform-origin:center top; z-index:6; pointer-events:none;
 }
 
 /* Простые выразительные движения цельного PNG; риг отдельных частей добавим следующим этапом. */
