@@ -204,8 +204,8 @@
 #char-bugor { display:flex; z-index:5; pointer-events:none; }
 #char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
 #room-table {
-    /* Стол опущен ниже границы сцены и расширен за края, чтобы закрыть низ кресла и стены. */
-    position:absolute; left:-5%; bottom:-16%; width:110%; height:58%;
+    /* Пропорционально увеличиваем весь PNG от центра нижнего края: столешница и фасад остаются единым предметом. */
+    position:absolute; left:-18.75%; bottom:-30.5%; width:137.5%; height:72.5%;
     object-fit:cover; object-position:center bottom; z-index:6; pointer-events:none;
 }
 
