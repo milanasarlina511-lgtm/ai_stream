@@ -348,6 +348,57 @@ async def director_worker():
 async def get_index(r):
     return web.Response(text=open("index.html", encoding="utf-8").read(), content_type="text/html")
 
+SCENE_LAYOUT_PATH = "scene_layout.json"
+SCENE_LAYOUT_PENDING_PATH = "scene_layout_pending.json"
+SCENE_LAYOUT_IDS = {"room-window-view", "room-window-frame", "room-chair", "char-bugor", "room-table"}
+
+async def get_scene_layout(r):
+    try:
+        with open(SCENE_LAYOUT_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return web.json_response(data)
+    except FileNotFoundError:
+        return web.json_response({})
+
+async def save_scene_layout(r):
+    try:
+        data = await r.json()
+        elements = data.get("elements", {}) if isinstance(data, dict) else {}
+        if not isinstance(elements, dict):
+            raise ValueError("elements must be an object")
+        clean = {"version": 2, "aspect": "9:16", "saved_at": data.get("saved_at"), "elements": {}}
+        for element_id, item in elements.items():
+            if element_id not in SCENE_LAYOUT_IDS or not isinstance(item, dict):
+                continue
+            values = {}
+            for key in ("left", "top", "width", "height"):
+                value = float(item[key])
+                if not (-300 <= value <= 300):
+                    raise ValueError(f"{element_id}.{key} is out of range")
+                values[key] = round(value, 3)
+            if values["width"] <= 0 or values["height"] <= 0:
+                raise ValueError(f"{element_id} size must be positive")
+            clean["elements"][element_id] = values
+        if not clean["elements"]:
+            raise ValueError("No valid scene elements supplied")
+        payload = json.dumps(clean, ensure_ascii=False, indent=2)
+        for path in (SCENE_LAYOUT_PATH, SCENE_LAYOUT_PENDING_PATH):
+            temp_path = path + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(temp_path, path)
+        return web.json_response({"ok": True, "saved": len(clean["elements"]), "file": SCENE_LAYOUT_PENDING_PATH})
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+        return web.json_response({"ok": False, "error": str(e)}, status=400)
+
+async def delete_scene_layout(r):
+    for path in (SCENE_LAYOUT_PATH, SCENE_LAYOUT_PENDING_PATH):
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+    return web.json_response({"ok": True})
+
 async def websocket_handler(r):
     ws = web.WebSocketResponse()
     await ws.prepare(r)
@@ -380,6 +431,9 @@ app.on_startup.append(start_worker)
 app.router.add_static('/piper/', 'piper_test/', show_index=False)
 app.router.add_static('/assets/', 'assets/', show_index=False)
 app.router.add_get('/', get_index)
+app.router.add_get('/api/scene-layout', get_scene_layout)
+app.router.add_post('/api/scene-layout', save_scene_layout)
+app.router.add_delete('/api/scene-layout', delete_scene_layout)
 app.router.add_get('/ws', websocket_handler)
 
 if __name__ == '__main__':
