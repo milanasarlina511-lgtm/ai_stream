@@ -20,7 +20,7 @@
             justify-content: center; position: relative; transition: transform 0.2s;
         }
         #char-vesely { background: #e63946; }
-        #char-bugor { position: absolute; left: 50%; bottom: 18.5%; transform: translateX(-50%); background: transparent; width: 61%; max-width: none; height: auto; border-radius: 0; z-index: 1; }
+        #char-bugor { position: absolute; left: 50%; bottom: 19.5%; transform: translateX(-50%); background: transparent; width: 61%; max-width: none; height: auto; border-radius: 0; z-index: 1; }
         #char-bugor.active { box-shadow: none; }
         #char-bugor img { display: block; width: 100%; height: auto; object-fit: contain; object-position: bottom; }
 
@@ -222,7 +222,27 @@
     }
 
     const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onopen = () => console.log("WebSocket: соединение с сервером установлено");
+    ws.onerror = (event) => console.error("WebSocket: ошибка соединения", event);
+    ws.onclose = (event) => console.warn("WebSocket: соединение закрыто", event.code, event.reason);
     let audioCtx, analyser, dataArray;
+
+    // Разблокируем звук первым касанием страницы, а не только кнопкой отправки.
+    let audioUnlockStarted = false;
+    async function unlockAudio() {
+        if (audioUnlockStarted) return;
+        audioUnlockStarted = true;
+        try {
+            initAudio();
+            if (audioCtx.state === "suspended") await audioCtx.resume();
+            console.log("Аудио браузера:", audioCtx.state);
+        } catch (error) {
+            audioUnlockStarted = false;
+            console.error("Не удалось разблокировать звук:", error);
+        }
+    }
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
     const voiceFiles = {
         bugor: {onnx: "/piper/ru_RU-ruslan-medium.onnx", config: "/piper/ru_RU-ruslan-medium.onnx.json"},
     };
@@ -455,6 +475,11 @@ async function playNext() {
         };
 
         source.start(subtitleStartAt);
+        console.log("Бугор: аудио запущено, длительность", buffer.duration.toFixed(2), "сек.");
+        if (item.character === "bugor") {
+            bugorMouthOpen = true;
+            updateBugorImage();
+        }
     } catch (e) {
         console.error("Ошибка озвучки:", e);
         if (item.character === "bugor") {
