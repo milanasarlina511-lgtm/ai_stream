@@ -474,7 +474,7 @@
     async function handleSceneImageUpload(file) {
         if(!file) return;
         const hint=document.getElementById("scene-editor-hint");
-        if(file.type!=="image/png"||!file.name.toLowerCase().endsWith(".png")) {hint.textContent="Нужен PNG-файл.";return;}
+        if((file.type && file.type!=="image/png")||!file.name.toLowerCase().endsWith(".png")) {hint.textContent="Нужен PNG-файл.";return;}
         if(file.size>10*1024*1024) {hint.textContent="Максимальный размер PNG — 10 МБ.";return;}
         hint.textContent="Загружаю PNG на сервер...";
         try {
