@@ -20,7 +20,7 @@
             justify-content: center; position: relative; transition: transform 0.2s;
         }
         #char-vesely { background: #e63946; }
-        #char-bugor { position: absolute; left: 50%; bottom: 17.5%; transform: translateX(-50%); background: transparent; width: 63%; max-width: none; height: auto; border-radius: 0; z-index: 1; }
+        #char-bugor { position: absolute; left: 50%; bottom: 18.5%; transform: translateX(-50%); background: transparent; width: 61%; max-width: none; height: auto; border-radius: 0; z-index: 1; }
         #char-bugor.active { box-shadow: none; }
         #char-bugor img { display: block; width: 100%; height: auto; object-fit: contain; object-position: bottom; }
 
@@ -145,7 +145,9 @@
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
 }
-#stage:fullscreen { width:100vw; height:100vh; max-width:none; border:0; }
+#stage:fullscreen { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; border:0; flex:none; }
+        #stage:fullscreen #desk-front { width:100%; height:100%; }
+        #stream-fullscreen-button { flex:0 0 auto; padding:12px 13px; border:1px solid rgba(255,255,255,.2); border-radius:22px; background:#30343d; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
     #desk-front { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; z-index:2; pointer-events:none; }
 
 #fire-effect {
@@ -195,6 +197,7 @@
         <input id="viewer-name" type="text" value="МИСТЕР КОРАБЛЬ" maxlength="24" aria-label="Имя зрителя">
         <input type="text" id="msgInput" placeholder="Написать комментарий..." autocomplete="off">
         <button id="send-button" type="submit">Отправить</button>
+        <button id="stream-fullscreen-button" type="button" onclick="enterStreamFullscreen()">⛶ Стрим</button>
     </form>
 </div>
 
@@ -202,6 +205,22 @@
 <script src="/piper/vendor/phonemize/piper_phonemize.js"></script>
 <script src="/piper/piper-browser.js"></script>
 <script>
+    async function enterStreamFullscreen() {
+        const stage = document.getElementById("stage");
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else if (stage.requestFullscreen) {
+                await stage.requestFullscreen();
+            } else {
+                alert("Полный экран не поддерживается этим браузером.");
+            }
+        } catch (error) {
+            console.error("Не удалось включить полный экран:", error);
+            alert("Браузер не разрешил полный экран. Нажми кнопку ещё раз.");
+        }
+    }
+
     const ws = new WebSocket(`ws://${location.host}/ws`);
     let audioCtx, analyser, dataArray;
     const voiceFiles = {
