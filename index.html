@@ -389,13 +389,8 @@
 
     function getElementGeometry(el) {
         const stageRect=document.getElementById("stage").getBoundingClientRect();
-        const rect=el.getBoundingClientRect();
-        return {
-            left:(rect.left-stageRect.left)/stageRect.width*100,
-            top:(rect.top-stageRect.top)/stageRect.height*100,
-            width:rect.width/stageRect.width*100,
-            height:rect.height/stageRect.height*100
-        };
+        return {left:el.offsetLeft/stageRect.width*100,top:el.offsetTop/stageRect.height*100,
+            width:el.offsetWidth/stageRect.width*100,height:el.offsetHeight/stageRect.height*100};
     }
 
     function snapshotScene() {
@@ -461,7 +456,7 @@
     }
 
     function ensureCustomSceneItem(id,item) {
-        if(!/^custom_[a-f0-9-]+$/.test(id)||!item||!/^custom_[a-f0-9-]+\\.png$/.test(item.filename||"")) return null;
+        if(!/^custom_[a-f0-9-]+$/.test(id)||!item||!/^custom_[a-f0-9-]+\.png$/.test(item.filename||"")) return null;
         let el=document.getElementById(id);
         if(!el) {
             el=document.createElement("img"); el.id=id; el.className="custom-scene-item";
@@ -487,7 +482,7 @@
             const response=await fetch("/api/scene-assets",{method:"POST",body:form});
             const result=await response.json();
             if(!response.ok||!result.ok) throw new Error(result.error||("HTTP "+response.status));
-            const name=file.name.replace(/\\.png$/i,"");
+            const name=file.name.replace(/\.png$/i,"");
             const item={filename:result.filename,name,left:35,top:35,width:30,height:25,rotation:0,zIndex:10};
             const el=ensureCustomSceneItem(result.id,item);
             el.style.left=item.left+"%";el.style.top=item.top+"%";el.style.width=item.width+"%";el.style.height=item.height+"%";
