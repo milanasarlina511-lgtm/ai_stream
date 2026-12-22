@@ -386,7 +386,7 @@ async def save_scene_layout(r):
             if not isinstance(item_id, str) or not re.fullmatch(r"custom_[a-f0-9-]+", item_id) or not isinstance(item, dict):
                 continue
             filename = item.get("filename", "")
-            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\\.png", filename):
+            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\.png", filename):
                 continue
             values = {"filename": filename, "name": str(item.get("name", "PNG"))[:100]}
             for key in ("left", "top", "width", "height"):
@@ -422,7 +422,7 @@ async def upload_scene_asset(r):
         content = await part.read(decode=False)
         if len(content) > 10 * 1024 * 1024:
             raise ValueError("Файл больше 10 МБ")
-        if not content.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if not content.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ValueError("Файл не является корректным PNG")
         asset_id = "custom_" + str(uuid.uuid4())
         filename = asset_id + ".png"
@@ -469,7 +469,7 @@ async def websocket_handler(r):
         connected_clients.discard(ws)
     return ws
 
-app = web.Application()
+app = web.Application(client_max_size=10 * 1024 * 1024)
 async def start_worker(app):
     app["worker_task"] = asyncio.create_task(dialogue_worker())
     app["director_task"] = asyncio.create_task(director_worker())
