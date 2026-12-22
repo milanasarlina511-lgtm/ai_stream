@@ -185,7 +185,8 @@
 #char-bugor { display:flex; z-index:3; pointer-events:none; }
 #char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
 #room-window-view {
-    position:absolute; top:12%; right:12%; width:29%; height:43%;
+    /* Вид помещён внутрь реального проёма рамы, а не растянут на всю область окна. */
+    position:absolute; top:23.5%; right:11%; width:30.8%; height:22.5%;
     object-fit:cover; object-position:center; z-index:1; pointer-events:none;
 }
 #window-fx {
@@ -253,7 +254,6 @@
     <img id="room-chair" src="/assets/room_chair.png" alt="">
     <img id="room-window-frame" src="/assets/room_window_frame.png" alt="">
     <img id="room-table" src="/assets/room_table.png" alt="">
-    <img id="fire-effect" src="/assets/fire.png" alt="">
     <div id="char-bugor" class="character">
         <div id="bugor-motion">
             <img id="bugor-image" src="/assets/bugor_open_closed.png" alt="Бугор">
