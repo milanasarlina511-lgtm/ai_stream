@@ -299,6 +299,11 @@
 #editor-left-handle::after { content:"←"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
 #editor-top-handle { left:calc(50% - 14px); top:-10px; }
 #editor-top-handle::after { content:"↑"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-rotate-handle {
+    left:calc(50% - 14px); top:-48px; width:30px; height:30px;
+    border-radius:50%; background:#a35bdb; border-color:#fff; cursor:grab;
+}
+#editor-rotate-handle::after { content:"↻"; display:block; color:#fff; font:bold 20px Arial; text-align:center; line-height:25px; }
 #scene-layout-export { display:none; flex:1 0 100%; width:100%; min-height:66px; padding:7px; border:1px solid #586477; border-radius:8px; background:#10151e; color:#d7e8f4; font:10px monospace; }
 #scene-layout-export.visible { display:block; }
 #scene-edit-toggle-wrap { display:contents; }
@@ -342,15 +347,13 @@
         </select>
         <label id="scene-upload-label" for="scene-image-upload">＋ Добавить PNG</label>
         <input id="scene-image-upload" type="file" accept="image/png,.png" onchange="handleSceneImageUpload(this.files[0]); this.value='';">
-        <button type="button" class="tool" onclick="rotateSelected(-5)">↶ 5°</button>
-        <button type="button" class="tool" onclick="rotateSelected(5)">↷ 5°</button>
-        <button type="button" class="tool" onclick="changeSelectedLayer(1)">Слой +</button>
+         <button type="button" class="tool" onclick="changeSelectedLayer(1)">Слой +</button>
         <button type="button" class="tool" onclick="changeSelectedLayer(-1)">Слой −</button>
         <button type="button" class="save" onclick="saveSceneLayout()">Сохранить проект</button>
         <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
         <button type="button" class="reset" onclick="undoSceneEdit()">↶ Отменить</button>
         <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
-        <div id="scene-editor-hint">Перетаскивай предмет. Голубые ручки: ширина, высота и оба размера. Сохранение работает через сервер.</div>
+        <div id="scene-editor-hint">Перетаскивай предмет. Голубые ручки меняют размер, фиолетовая круглая ручка сверху свободно вращает его. Сохранение работает через сервер.</div>
         <textarea id="scene-layout-export" readonly aria-label="Пакет настроек для передачи"></textarea>
     </div>
     <div id="editor-selection" aria-hidden="true">
@@ -359,6 +362,7 @@
         <div id="editor-height-handle" class="editor-handle" data-mode="height" data-direction="1"></div>
         <div id="editor-left-handle" class="editor-handle" data-mode="width" data-direction="-1"></div>
         <div id="editor-top-handle" class="editor-handle" data-mode="height" data-direction="-1"></div>
+        <div id="editor-rotate-handle" class="editor-handle" data-mode="rotate" aria-label="Повернуть предмет"></div>
     </div>
 </div>
 
@@ -632,6 +636,13 @@
                 stageRect:document.getElementById("stage").getBoundingClientRect(),
                 before:snapshotScene()
             };
+            if (editorDrag.mode==="rotate") {
+                const rect=selectedSceneElement.getBoundingClientRect();
+                editorDrag.centerX=rect.left+rect.width/2;
+                editorDrag.centerY=rect.top+rect.height/2;
+                editorDrag.startAngle=Math.atan2(event.clientY-editorDrag.centerY,event.clientX-editorDrag.centerX);
+                editorDrag.startRotation=Number(selectedSceneElement.dataset.rotation)||0;
+            }
         }
         editorPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
         if (editorPointers.size===2) {
@@ -659,6 +670,11 @@
             selectedSceneElement.style.height=height+"%";
             selectedSceneElement.style.left=(centerX-width/2)+"%";
             selectedSceneElement.style.top=(centerY-height/2)+"%";
+        } else if (editorDrag.mode==="rotate") {
+            const angle=Math.atan2(event.clientY-editorDrag.centerY,event.clientX-editorDrag.centerX);
+            const rotation=editorDrag.startRotation+(angle-editorDrag.startAngle)*180/Math.PI;
+            selectedSceneElement.dataset.rotation=String(rotation);
+            selectedSceneElement.style.transform="rotate("+rotation+"deg)";
         } else {
             const dx=(event.clientX-editorDrag.startX)/stage.width*100;
             const dy=(event.clientY-editorDrag.startY)/stage.height*100;
