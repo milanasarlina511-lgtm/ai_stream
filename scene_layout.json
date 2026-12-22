@@ -1,36 +1,36 @@
 {
   "version": 2,
   "aspect": "9:16",
-  "saved_at": "2026-12-22T23:10:53.973Z",
+  "saved_at": "2026-12-22T23:16:22.385Z",
   "elements": {
     "room-window-view": {
-      "left": 20.699,
+      "left": 20.697,
       "top": 19.8,
-      "width": 70.499,
-      "height": 40.499
+      "width": 70.498,
+      "height": 40.498
     },
     "room-window-frame": {
-      "left": 17.999,
+      "left": 17.998,
       "top": 16.499,
       "width": 74.999,
       "height": 45.299
     },
     "room-chair": {
-      "left": 6.982,
-      "top": 21.833,
-      "width": 86.02,
-      "height": 84.278
+      "left": 9.031,
+      "top": 25.658,
+      "width": 81.356,
+      "height": 70.82
     },
     "char-bugor": {
       "left": 17.474,
       "top": 31.119,
-      "width": 64.116,
+      "width": 64.113,
       "height": 38.237
     },
     "room-table": {
-      "left": -16.514,
+      "left": -16.513,
       "top": -60.387,
-      "width": 137.497,
+      "width": 137.496,
       "height": 184.745
     }
   }
