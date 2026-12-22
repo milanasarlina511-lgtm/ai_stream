@@ -10,7 +10,7 @@
         body { display:flex; flex-direction:column; }
         #stage {
             position:relative; width:100%; max-width:none; height:auto; min-height:0; flex:1 1 auto;
-            background:#2b2d42 url('/assets/background.jpg') center 62% / cover no-repeat;
+            background:#17191d url('/assets/room_wall.png') center center / cover no-repeat;
             display:flex; justify-content:space-around; align-items:flex-end; padding-bottom:0;
             border:0; overflow:hidden;
         }
@@ -171,11 +171,40 @@
  to { transform:scale(1.02,1.04) skewX(0.5deg); opacity:1; }
 }
 
+
+/* Новая комната: отдельные визуальные слои, логика эфира не меняется. */
+#char-bugor, #fire-effect, #desk-front { display:none !important; }
+#room-window-view {
+    position:absolute; top:12%; right:12%; width:29%; height:43%;
+    object-fit:cover; object-position:center; z-index:1; pointer-events:none;
+}
+#room-chair {
+    position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+    width:54%; height:72%; object-fit:contain; object-position:center bottom;
+    z-index:2; pointer-events:none;
+}
+#room-window-frame {
+    position:absolute; top:8%; right:8%; width:37%; height:51%;
+    object-fit:contain; object-position:center; z-index:3; pointer-events:none;
+}
+#room-table {
+    position:absolute; left:50%; bottom:-1%; transform:translateX(-50%);
+    width:100%; height:48%; object-fit:contain; object-position:center bottom;
+    z-index:4; pointer-events:none;
+}
+#subtitle-pointer { z-index:5; }
+#subtitle-words { z-index:6; }
+#viewer-comment { z-index:7; }
+
 </style>
 </head>
 <body>
 
 <div id="stage">
+    <img id="room-window-view" src="/assets/room_window_night.png" alt="">
+    <img id="room-chair" src="/assets/room_chair.png" alt="">
+    <img id="room-window-frame" src="/assets/room_window_frame.png" alt="">
+    <img id="room-table" src="/assets/room_table.png" alt="">
     <img id="fire-effect" src="/assets/fire.png" alt="">
     <div id="char-bugor" class="character">
         <img id="bugor-image" src="/assets/bugor_open_closed.png" alt="Бугор">
