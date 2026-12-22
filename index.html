@@ -336,6 +336,7 @@
         <button type="button" class="save" onclick="saveSceneLayout()">Сохранить</button>
         <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
         <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
+        <button type="button" class="save" onclick="toggleSceneEditor()">✓ Готово</button>
         <div id="scene-editor-hint">Перетаскивай предмет. Голубые ручки: ширина, высота и оба размера. Сохранение работает через сервер.</div>
         <textarea id="scene-layout-export" readonly aria-label="Пакет настроек для передачи"></textarea>
     </div>
@@ -426,12 +427,38 @@
     function toggleSceneEditor() {
         const stage = document.getElementById("stage");
         const panel = document.getElementById("scene-editor");
+        const target = document.getElementById("scene-editor-target");
+        const toggle = document.getElementById("scene-edit-toggle");
         sceneEditorActive = !sceneEditorActive;
         panel.classList.toggle("visible", sceneEditorActive);
         stage.classList.toggle("scene-editing", sceneEditorActive);
-        document.getElementById("scene-edit-toggle").textContent = sceneEditorActive ? "✓ Готово" : "⚙ Редактор";
-        if (sceneEditorActive) selectSceneElement(document.getElementById("scene-editor-target").value);
-        else hideEditorSelection();
+        toggle.textContent = sceneEditorActive ? "✓ Готово" : "⚙ Редактор";
+
+        if (sceneEditorActive) {
+            selectSceneElement(target.value);
+            // Открываем именно сцену 9:16, чтобы раскладка выполнялась в размере стрима.
+            if (!document.fullscreenElement && stage.requestFullscreen) {
+                stage.requestFullscreen().then(() => {
+                    requestAnimationFrame(() => {
+                        if (sceneEditorActive) selectSceneElement(target.value);
+                    });
+                }).catch(error => {
+                    console.warn("Не удалось открыть редактор на весь экран:", error);
+                    document.getElementById("scene-editor-hint").textContent =
+                        "Полный экран недоступен в этом браузере. Редактор остался в обычном режиме.";
+                    requestAnimationFrame(() => {
+                        if (sceneEditorActive) selectSceneElement(target.value);
+                    });
+                });
+            }
+        } else {
+            hideEditorSelection();
+            if (document.fullscreenElement === stage && document.exitFullscreen) {
+                document.exitFullscreen().catch(error =>
+                    console.warn("Не удалось закрыть полный экран:", error)
+                );
+            }
+        }
     }
 
     function selectSceneElement(id) {
@@ -553,6 +580,9 @@
         overlay.addEventListener("pointerup",scenePointerUp);
         overlay.addEventListener("pointercancel",scenePointerUp);
         window.addEventListener("resize",()=>{if(sceneEditorActive&&selectedSceneElement)updateEditorOverlay();},{passive:true});
+        document.addEventListener("fullscreenchange",()=>{
+            if(sceneEditorActive&&selectedSceneElement) requestAnimationFrame(updateEditorOverlay);
+        });
         loadSceneLayout();
     }
 
