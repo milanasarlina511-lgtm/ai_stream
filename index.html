@@ -20,7 +20,7 @@
             justify-content: center; position: relative; transition: transform 0.2s;
         }
         #char-vesely { background: #e63946; }
-        #char-bugor { position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); background: transparent; width: 65%; max-width: none; height: auto; border-radius: 0; z-index: 1; }
+        #char-bugor { position: absolute; left: 50%; bottom: 34%; transform: translateX(-50%); background: transparent; width: 58.5%; max-width: none; height: auto; border-radius: 0; z-index: 5; }
         #char-bugor.active { box-shadow: none; }
         #char-bugor img { display: block; width: 100%; height: auto; object-fit: contain; object-position: bottom; }
 
@@ -184,28 +184,28 @@
 #fire-effect, #desk-front { display:none !important; }
 #char-bugor { display:flex; z-index:3; pointer-events:none; }
 #char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
+/* Геометрия комнаты под композицию 9:16 из макета Canva. */
 #room-window-view {
-    /* Вид помещён внутрь реального проёма рамы, а не растянут на всю область окна. */
-    position:absolute; top:23.5%; right:11%; width:30.8%; height:22.5%;
+    position:absolute; left:20.7%; top:19.8%; width:70.5%; height:40.5%;
     object-fit:cover; object-position:center; z-index:1; pointer-events:none;
 }
 #window-fx {
-    position:absolute; top:12%; right:12%; width:29%; height:43%;
-    z-index:2; pointer-events:none;
-}
-#room-chair {
-    position:absolute; left:50%; bottom:0; transform:translateX(-50%);
-    width:54%; height:72%; object-fit:contain; object-position:center bottom;
+    position:absolute; left:20.7%; top:19.8%; width:70.5%; height:40.5%;
     z-index:2; pointer-events:none;
 }
 #room-window-frame {
-    position:absolute; top:8%; right:8%; width:37%; height:51%;
-    object-fit:contain; object-position:center; z-index:3; pointer-events:none;
+    position:absolute; left:18%; top:16.5%; width:75%; height:45.3%;
+    object-fit:fill; object-position:center; z-index:3; pointer-events:none;
 }
+#room-chair {
+    position:absolute; left:12.5%; bottom:-8%; width:75%; height:75%;
+    object-fit:contain; object-position:center bottom; z-index:4; pointer-events:none;
+}
+#char-bugor { display:flex; z-index:5; pointer-events:none; }
+#char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
 #room-table {
-    position:absolute; left:50%; bottom:-1%; transform:translateX(-50%);
-    width:100%; height:48%; object-fit:contain; object-position:center bottom;
-    z-index:4; pointer-events:none;
+    position:absolute; left:0; bottom:0; width:100%; height:35%;
+    object-fit:cover; object-position:center bottom; z-index:6; pointer-events:none;
 }
 
 /* Простые выразительные движения цельного PNG; риг отдельных частей добавим следующим этапом. */
