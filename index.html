@@ -281,12 +281,19 @@
     background:rgba(70,210,255,.06); touch-action:none; cursor:move;
 }
 #editor-selection.visible { display:block; }
-#editor-selection-handle {
-    position:absolute; right:-10px; bottom:-10px; width:28px; height:28px;
-    border:2px solid #fff; border-radius:7px; background:#087eae;
-    box-shadow:0 1px 7px #000b; touch-action:none;
+.editor-handle {
+    position:absolute; width:28px; height:28px; border:2px solid #fff;
+    border-radius:7px; background:#087eae; box-shadow:0 1px 7px #000b;
+    touch-action:none; display:block; z-index:2;
 }
+#editor-selection-handle { right:-10px; bottom:-10px; }
 #editor-selection-handle::after { content:"↘"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-width-handle { right:-10px; top:calc(50% - 14px); }
+#editor-width-handle::after { content:"↔"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-height-handle { left:calc(50% - 14px); bottom:-10px; }
+#editor-height-handle::after { content:"↕"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#scene-layout-export { display:none; flex:1 0 100%; width:100%; min-height:66px; padding:7px; border:1px solid #586477; border-radius:8px; background:#10151e; color:#d7e8f4; font:10px monospace; }
+#scene-layout-export.visible { display:block; }
 #scene-edit-toggle-wrap { display:contents; }
 @media (max-width:380px) {
     #scene-editor { gap:4px; padding:5px; }
@@ -327,10 +334,16 @@
             <option value="room-table">Стол</option>
         </select>
         <button type="button" class="save" onclick="saveSceneLayout()">Сохранить</button>
+        <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
         <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
-        <div id="scene-editor-hint">Перетаскивай предмет пальцем. За голубой уголок меняй размер. Сохраняй результат.</div>
+        <div id="scene-editor-hint">Перетаскивай предмет. Голубые ручки: ширина, высота и оба размера. Сохранение работает через сервер.</div>
+        <textarea id="scene-layout-export" readonly aria-label="Пакет настроек для передачи"></textarea>
     </div>
-    <div id="editor-selection" aria-hidden="true"><div id="editor-selection-handle"></div></div>
+    <div id="editor-selection" aria-hidden="true">
+        <div id="editor-selection-handle" class="editor-handle" data-mode="both"></div>
+        <div id="editor-width-handle" class="editor-handle" data-mode="width"></div>
+        <div id="editor-height-handle" class="editor-handle" data-mode="height"></div>
+    </div>
 </div>
 
 <div id="chat-panel">
@@ -348,8 +361,8 @@
 <script src="/piper/piper-browser.js"></script>
 <script>
 
-    // Редактор хранит координаты в процентах от фиксированной сцены 9:16.
-    const sceneLayoutKey = "ai_stream_scene_layout_v1";
+    // Редактор сцены: серверное сохранение + локальная копия.
+    const sceneLayoutKey = "ai_stream_scene_layout_v2";
     const editableSceneIds = ["room-window-view", "room-window-frame", "room-chair", "char-bugor", "room-table"];
     let sceneEditorActive = false;
     let selectedSceneElement = null;
@@ -360,19 +373,54 @@
         catch (_) { return {}; }
     }
 
-    function applySavedSceneLayout() {
-        const saved = readSceneLayout();
+    function captureSceneLayout() {
+        const stage = document.getElementById("stage");
+        const stageRect = stage.getBoundingClientRect();
+        const data = {};
         for (const id of editableSceneIds) {
-            const item = saved[id];
             const el = document.getElementById(id);
-            if (!item || !el) continue;
-            el.style.left = item.left + "%";
-            el.style.top = item.top + "%";
-            el.style.width = item.width + "%";
-            el.style.height = item.height + "%";
+            if (!el) continue;
+            const rect = el.getBoundingClientRect();
+            data[id] = {
+                left: Number(((rect.left-stageRect.left)/stageRect.width*100).toFixed(3)),
+                top: Number(((rect.top-stageRect.top)/stageRect.height*100).toFixed(3)),
+                width: Number((rect.width/stageRect.width*100).toFixed(3)),
+                height: Number((rect.height/stageRect.height*100).toFixed(3))
+            };
+        }
+        return {version:2, aspect:"9:16", saved_at:new Date().toISOString(), elements:data};
+    }
+
+    function applySceneLayout(layout) {
+        const data = layout && layout.elements ? layout.elements : layout;
+        if (!data || typeof data !== "object") return;
+        for (const id of editableSceneIds) {
+            const item = data[id];
+            const el = document.getElementById(id);
+            if (!item || !el || !["left","top","width","height"].every(k => Number.isFinite(Number(item[k])))) continue;
+            el.style.left = Number(item.left) + "%";
+            el.style.top = Number(item.top) + "%";
+            el.style.width = Number(item.width) + "%";
+            el.style.height = Number(item.height) + "%";
             el.style.bottom = "auto";
             el.style.transform = "none";
+            el.style.objectFit = "fill";
         }
+    }
+
+    async function loadSceneLayout() {
+        try {
+            const response = await fetch("/api/scene-layout", {cache:"no-store"});
+            if (response.ok) {
+                const layout = await response.json();
+                if (layout && layout.elements) {
+                    applySceneLayout(layout);
+                    localStorage.setItem(sceneLayoutKey, JSON.stringify(layout));
+                    return;
+                }
+            }
+        } catch (error) { console.warn("Не удалось загрузить сцену с сервера:", error); }
+        applySceneLayout(readSceneLayout());
     }
 
     function toggleSceneEditor() {
@@ -382,12 +430,8 @@
         panel.classList.toggle("visible", sceneEditorActive);
         stage.classList.toggle("scene-editing", sceneEditorActive);
         document.getElementById("scene-edit-toggle").textContent = sceneEditorActive ? "✓ Готово" : "⚙ Редактор";
-        if (sceneEditorActive) {
-            applySavedSceneLayout();
-            selectSceneElement(document.getElementById("scene-editor-target").value);
-        } else {
-            hideEditorSelection();
-        }
+        if (sceneEditorActive) selectSceneElement(document.getElementById("scene-editor-target").value);
+        else hideEditorSelection();
     }
 
     function selectSceneElement(id) {
@@ -396,23 +440,13 @@
         const overlay = document.getElementById("editor-selection");
         if (!el || !stage || !sceneEditorActive) return;
         selectedSceneElement = el;
-        const stageRect = stage.getBoundingClientRect();
-        const rect = el.getBoundingClientRect();
-        const left = (rect.left - stageRect.left) / stageRect.width * 100;
-        const top = (rect.top - stageRect.top) / stageRect.height * 100;
-        const width = rect.width / stageRect.width * 100;
-        const height = rect.height / stageRect.height * 100;
-        el.style.left = left + "%";
-        el.style.top = top + "%";
-        el.style.width = width + "%";
-        el.style.height = height + "%";
-        el.style.bottom = "auto";
-        el.style.transform = "none";
-        el.style.objectFit = "fill";
-        overlay.style.left = left + "%";
-        overlay.style.top = top + "%";
-        overlay.style.width = width + "%";
-        overlay.style.height = height + "%";
+        const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+        const left=(r.left-sr.left)/sr.width*100, top=(r.top-sr.top)/sr.height*100;
+        const width=r.width/sr.width*100, height=r.height/sr.height*100;
+        el.style.left=left+"%"; el.style.top=top+"%"; el.style.width=width+"%"; el.style.height=height+"%";
+        el.style.bottom="auto"; el.style.transform="none"; el.style.objectFit="fill";
+        overlay.style.left=left+"%"; overlay.style.top=top+"%";
+        overlay.style.width=width+"%"; overlay.style.height=height+"%";
         overlay.classList.add("visible");
     }
 
@@ -423,32 +457,27 @@
 
     function updateEditorOverlay() {
         if (!selectedSceneElement) return;
-        const stage = document.getElementById("stage");
-        const rect = selectedSceneElement.getBoundingClientRect();
-        const stageRect = stage.getBoundingClientRect();
-        const overlay = document.getElementById("editor-selection");
-        overlay.style.left = ((rect.left - stageRect.left) / stageRect.width * 100) + "%";
-        overlay.style.top = ((rect.top - stageRect.top) / stageRect.height * 100) + "%";
-        overlay.style.width = (rect.width / stageRect.width * 100) + "%";
-        overlay.style.height = (rect.height / stageRect.height * 100) + "%";
+        const stage=document.getElementById("stage"), sr=stage.getBoundingClientRect(), r=selectedSceneElement.getBoundingClientRect();
+        const overlay=document.getElementById("editor-selection");
+        overlay.style.left=((r.left-sr.left)/sr.width*100)+"%";
+        overlay.style.top=((r.top-sr.top)/sr.height*100)+"%";
+        overlay.style.width=(r.width/sr.width*100)+"%";
+        overlay.style.height=(r.height/sr.height*100)+"%";
     }
 
     function scenePointerDown(event) {
         if (!sceneEditorActive || !selectedSceneElement) return;
         event.preventDefault();
-        const isResize = event.target.id === "editor-selection-handle";
-        const stageRect = document.getElementById("stage").getBoundingClientRect();
-        const rect = selectedSceneElement.getBoundingClientRect();
-        editorDrag = {
-            mode: isResize ? "resize" : "move",
-            startX: event.clientX,
-            startY: event.clientY,
-            left: (rect.left - stageRect.left) / stageRect.width * 100,
-            top: (rect.top - stageRect.top) / stageRect.height * 100,
-            width: rect.width / stageRect.width * 100,
-            height: rect.height / stageRect.height * 100,
-            stageWidth: stageRect.width,
-            stageHeight: stageRect.height
+        const mode=event.target.dataset.mode || "move";
+        const stageRect=document.getElementById("stage").getBoundingClientRect();
+        const rect=selectedSceneElement.getBoundingClientRect();
+        editorDrag={
+            mode, startX:event.clientX, startY:event.clientY,
+            left:(rect.left-stageRect.left)/stageRect.width*100,
+            top:(rect.top-stageRect.top)/stageRect.height*100,
+            width:rect.width/stageRect.width*100,
+            height:rect.height/stageRect.height*100,
+            stageWidth:stageRect.width, stageHeight:stageRect.height
         };
         document.getElementById("editor-selection").setPointerCapture(event.pointerId);
     }
@@ -456,56 +485,79 @@
     function scenePointerMove(event) {
         if (!editorDrag || !selectedSceneElement) return;
         event.preventDefault();
-        const dx = (event.clientX - editorDrag.startX) / editorDrag.stageWidth * 100;
-        const dy = (event.clientY - editorDrag.startY) / editorDrag.stageHeight * 100;
-        if (editorDrag.mode === "move") {
-            selectedSceneElement.style.left = Math.max(-40, Math.min(100, editorDrag.left + dx)) + "%";
-            selectedSceneElement.style.top = Math.max(-40, Math.min(100, editorDrag.top + dy)) + "%";
-        } else {
-            selectedSceneElement.style.width = Math.max(3, Math.min(180, editorDrag.width + dx)) + "%";
-            selectedSceneElement.style.height = Math.max(3, Math.min(180, editorDrag.height + dy)) + "%";
+        const dx=(event.clientX-editorDrag.startX)/editorDrag.stageWidth*100;
+        const dy=(event.clientY-editorDrag.startY)/editorDrag.stageHeight*100;
+        if (editorDrag.mode==="move" || editorDrag.mode==="both") {
+            selectedSceneElement.style.left=Math.max(-250,Math.min(250,editorDrag.left+dx))+"%";
+            selectedSceneElement.style.top=Math.max(-250,Math.min(250,editorDrag.top+dy))+"%";
         }
+        if (editorDrag.mode==="width" || editorDrag.mode==="both")
+            selectedSceneElement.style.width=Math.max(2,Math.min(300,editorDrag.width+dx))+"%";
+        if (editorDrag.mode==="height" || editorDrag.mode==="both")
+            selectedSceneElement.style.height=Math.max(2,Math.min(300,editorDrag.height+dy))+"%";
         updateEditorOverlay();
     }
 
-    function scenePointerUp() { editorDrag = null; }
+    function scenePointerUp() { editorDrag=null; }
 
-    function saveSceneLayout() {
-        const saved = readSceneLayout();
-        for (const id of editableSceneIds) {
-            const el = document.getElementById(id);
-            if (!el) continue;
-            const rect = el.getBoundingClientRect();
-            const stageRect = document.getElementById("stage").getBoundingClientRect();
-            saved[id] = {
-                left: Number(((rect.left - stageRect.left) / stageRect.width * 100).toFixed(3)),
-                top: Number(((rect.top - stageRect.top) / stageRect.height * 100).toFixed(3)),
-                width: Number((rect.width / stageRect.width * 100).toFixed(3)),
-                height: Number((rect.height / stageRect.height * 100).toFixed(3))
-            };
+    async function saveSceneLayout() {
+        const layout=captureSceneLayout();
+        const raw=JSON.stringify(layout);
+        localStorage.setItem(sceneLayoutKey,raw);
+        try {
+            const response=await fetch("/api/scene-layout",{method:"POST",headers:{"Content-Type":"application/json"},body:raw});
+            if (!response.ok) throw new Error("HTTP "+response.status);
+            const result=await response.json();
+            document.getElementById("scene-editor-hint").textContent="Сохранено в браузере и на сервере телефона.";
+            return result;
+        } catch(error) {
+            document.getElementById("scene-editor-hint").textContent="Сохранено в браузере, но сервер не подтвердил запись: "+error.message;
+            return null;
         }
-        localStorage.setItem(sceneLayoutKey, JSON.stringify(saved));
-        const hint = document.getElementById("scene-editor-hint");
-        hint.textContent = "Сохранено в этом браузере. Настройки сохранятся после перезагрузки.";
     }
 
-    function resetSceneLayout() {
+    async function sendSceneLayoutToServer() {
+        const layout=captureSceneLayout();
+        const raw=JSON.stringify(layout,null,2);
+        localStorage.setItem(sceneLayoutKey,JSON.stringify(layout));
+        const hint=document.getElementById("scene-editor-hint");
+        const output=document.getElementById("scene-layout-export");
+        hint.textContent="Передаю настройки серверу...";
+        try {
+            const response=await fetch("/api/scene-layout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(layout)});
+            if (!response.ok) throw new Error("HTTP "+response.status);
+            const result=await response.json();
+            output.value=raw;
+            output.classList.add("visible");
+            try { await navigator.clipboard.writeText(raw); hint.textContent="Настройки сохранены на сервере телефона и скопированы. Вставь JSON сюда в чат."; }
+            catch (_) { hint.textContent="Настройки сохранены на сервере. Скопируй JSON из поля ниже и пришли сюда."; }
+        } catch(error) {
+            hint.textContent="Не удалось передать настройки серверу: "+error.message;
+            output.value=raw; output.classList.add("visible");
+        }
+    }
+
+    async function resetSceneLayout() {
         localStorage.removeItem(sceneLayoutKey);
+        try { await fetch("/api/scene-layout",{method:"DELETE"}); } catch (_) {}
         location.reload();
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
-        applySavedSceneLayout();
-        document.getElementById("scene-editor-target").addEventListener("change", event => selectSceneElement(event.target.value));
-        const overlay = document.getElementById("editor-selection");
-        overlay.addEventListener("pointerdown", scenePointerDown);
-        overlay.addEventListener("pointermove", scenePointerMove);
-        overlay.addEventListener("pointerup", scenePointerUp);
-        overlay.addEventListener("pointercancel", scenePointerUp);
-        window.addEventListener("resize", () => {
-            if (sceneEditorActive && selectedSceneElement) updateEditorOverlay();
-        }, {passive:true});
-    });
+    function initSceneEditor() {
+        const target=document.getElementById("scene-editor-target");
+        const overlay=document.getElementById("editor-selection");
+        if (!target || !overlay) return;
+        target.addEventListener("change",event=>selectSceneElement(event.target.value));
+        overlay.addEventListener("pointerdown",scenePointerDown);
+        overlay.addEventListener("pointermove",scenePointerMove);
+        overlay.addEventListener("pointerup",scenePointerUp);
+        overlay.addEventListener("pointercancel",scenePointerUp);
+        window.addEventListener("resize",()=>{if(sceneEditorActive&&selectedSceneElement)updateEditorOverlay();},{passive:true});
+        loadSceneLayout();
+    }
+
+    if (document.readyState==="loading") document.addEventListener("DOMContentLoaded",initSceneEditor,{once:true});
+    else initSceneEditor();
 
     async function enterStreamFullscreen() {
         const stage = document.getElementById("stage");
