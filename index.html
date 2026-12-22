@@ -289,9 +289,13 @@
 #editor-selection-handle { right:-10px; bottom:-10px; }
 #editor-selection-handle::after { content:"↘"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
 #editor-width-handle { right:-10px; top:calc(50% - 14px); }
-#editor-width-handle::after { content:"↔"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-width-handle::after { content:"→"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
 #editor-height-handle { left:calc(50% - 14px); bottom:-10px; }
-#editor-height-handle::after { content:"↕"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-height-handle::after { content:"↓"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-left-handle { left:-10px; top:calc(50% - 14px); }
+#editor-left-handle::after { content:"←"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-top-handle { left:calc(50% - 14px); top:-10px; }
+#editor-top-handle::after { content:"↑"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
 #scene-layout-export { display:none; flex:1 0 100%; width:100%; min-height:66px; padding:7px; border:1px solid #586477; border-radius:8px; background:#10151e; color:#d7e8f4; font:10px monospace; }
 #scene-layout-export.visible { display:block; }
 #scene-edit-toggle-wrap { display:contents; }
@@ -335,15 +339,17 @@
         </select>
         <button type="button" class="save" onclick="saveSceneLayout()">Сохранить</button>
         <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
+        <button type="button" class="reset" onclick="undoSceneEdit()">↶ Отменить</button>
         <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
-        <button type="button" class="save" onclick="toggleSceneEditor()">✓ Готово</button>
         <div id="scene-editor-hint">Перетаскивай предмет. Голубые ручки: ширина, высота и оба размера. Сохранение работает через сервер.</div>
         <textarea id="scene-layout-export" readonly aria-label="Пакет настроек для передачи"></textarea>
     </div>
     <div id="editor-selection" aria-hidden="true">
         <div id="editor-selection-handle" class="editor-handle" data-mode="both"></div>
         <div id="editor-width-handle" class="editor-handle" data-mode="width"></div>
-        <div id="editor-height-handle" class="editor-handle" data-mode="height"></div>
+        <div id="editor-height-handle" class="editor-handle" data-mode="height" data-direction="1"></div>
+        <div id="editor-left-handle" class="editor-handle" data-mode="width" data-direction="-1"></div>
+        <div id="editor-top-handle" class="editor-handle" data-mode="height" data-direction="-1"></div>
     </div>
 </div>
 
@@ -368,6 +374,50 @@
     let sceneEditorActive = false;
     let selectedSceneElement = null;
     let editorDrag = null;
+    let editorPointers = new Map();
+    let editorUndoStack = [];
+
+    function getElementGeometry(el) {
+        const stageRect=document.getElementById("stage").getBoundingClientRect();
+        const rect=el.getBoundingClientRect();
+        return {
+            left:(rect.left-stageRect.left)/stageRect.width*100,
+            top:(rect.top-stageRect.top)/stageRect.height*100,
+            width:rect.width/stageRect.width*100,
+            height:rect.height/stageRect.height*100
+        };
+    }
+
+    function snapshotScene() {
+        const snapshot={};
+        for (const id of editableSceneIds) {
+            const el=document.getElementById(id);
+            if (el) snapshot[id]=getElementGeometry(el);
+        }
+        return snapshot;
+    }
+
+    function restoreSceneSnapshot(snapshot) {
+        if (!snapshot) return;
+        for (const [id,g] of Object.entries(snapshot)) {
+            const el=document.getElementById(id);
+            if (!el) continue;
+            el.style.left=g.left+"%"; el.style.top=g.top+"%";
+            el.style.width=g.width+"%"; el.style.height=g.height+"%";
+            el.style.bottom="auto"; el.style.transform="none"; el.style.objectFit="fill";
+        }
+        if (selectedSceneElement) updateEditorOverlay();
+    }
+
+    function undoSceneEdit() {
+        const previous=editorUndoStack.pop();
+        if (!previous) {
+            document.getElementById("scene-editor-hint").textContent="Отменять пока нечего.";
+            return;
+        }
+        restoreSceneSnapshot(previous);
+        document.getElementById("scene-editor-hint").textContent="Последнее изменение отменено.";
+    }
 
     function readSceneLayout() {
         try { return JSON.parse(localStorage.getItem(sceneLayoutKey) || "{}"); }
@@ -495,37 +545,86 @@
     function scenePointerDown(event) {
         if (!sceneEditorActive || !selectedSceneElement) return;
         event.preventDefault();
-        const mode=event.target.dataset.mode || "move";
-        const stageRect=document.getElementById("stage").getBoundingClientRect();
-        const rect=selectedSceneElement.getBoundingClientRect();
-        editorDrag={
-            mode, startX:event.clientX, startY:event.clientY,
-            left:(rect.left-stageRect.left)/stageRect.width*100,
-            top:(rect.top-stageRect.top)/stageRect.height*100,
-            width:rect.width/stageRect.width*100,
-            height:rect.height/stageRect.height*100,
-            stageWidth:stageRect.width, stageHeight:stageRect.height
-        };
-        document.getElementById("editor-selection").setPointerCapture(event.pointerId);
+        const overlay=document.getElementById("editor-selection");
+        overlay.setPointerCapture(event.pointerId);
+        if (editorPointers.size===0) {
+            const g=getElementGeometry(selectedSceneElement);
+            editorDrag={
+                mode:event.target.dataset.mode || "move",
+                direction:Number(event.target.dataset.direction || "1"),
+                startX:event.clientX, startY:event.clientY,
+                ...g,
+                stageRect:document.getElementById("stage").getBoundingClientRect(),
+                before:snapshotScene()
+            };
+        }
+        editorPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+        if (editorPointers.size===2) {
+            const pts=[...editorPointers.values()];
+            editorDrag.pinchStart=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y) || 1;
+            editorDrag.pinchWidth=getElementGeometry(selectedSceneElement).width;
+            editorDrag.pinchHeight=getElementGeometry(selectedSceneElement).height;
+        }
     }
 
     function scenePointerMove(event) {
-        if (!editorDrag || !selectedSceneElement) return;
+        if (!editorDrag || !selectedSceneElement || !editorPointers.has(event.pointerId)) return;
         event.preventDefault();
-        const dx=(event.clientX-editorDrag.startX)/editorDrag.stageWidth*100;
-        const dy=(event.clientY-editorDrag.startY)/editorDrag.stageHeight*100;
-        if (editorDrag.mode==="move" || editorDrag.mode==="both") {
-            selectedSceneElement.style.left=Math.max(-250,Math.min(250,editorDrag.left+dx))+"%";
-            selectedSceneElement.style.top=Math.max(-250,Math.min(250,editorDrag.top+dy))+"%";
+        editorPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+        const stage=editorDrag.stageRect;
+        if (editorPointers.size>=2) {
+            const pts=[...editorPointers.values()];
+            const distance=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
+            const scale=Math.max(0.15,Math.min(6,distance/editorDrag.pinchStart));
+            const g=getElementGeometry(selectedSceneElement);
+            const centerX=g.left+g.width/2, centerY=g.top+g.height/2;
+            const width=Math.max(2,Math.min(300,editorDrag.pinchWidth*scale));
+            const height=Math.max(2,Math.min(300,editorDrag.pinchHeight*scale));
+            selectedSceneElement.style.width=width+"%";
+            selectedSceneElement.style.height=height+"%";
+            selectedSceneElement.style.left=(centerX-width/2)+"%";
+            selectedSceneElement.style.top=(centerY-height/2)+"%";
+        } else {
+            const dx=(event.clientX-editorDrag.startX)/stage.width*100;
+            const dy=(event.clientY-editorDrag.startY)/stage.height*100;
+            if (editorDrag.mode==="move") {
+                selectedSceneElement.style.left=Math.max(-250,Math.min(250,editorDrag.left+dx))+"%";
+                selectedSceneElement.style.top=Math.max(-250,Math.min(250,editorDrag.top+dy))+"%";
+            }
+            if (editorDrag.mode==="both") {
+                selectedSceneElement.style.width=Math.max(2,Math.min(300,editorDrag.width+dx))+"%";
+                selectedSceneElement.style.height=Math.max(2,Math.min(300,editorDrag.height+dy))+"%";
+            }
+            if (editorDrag.mode==="width") {
+                const width=Math.max(2,Math.min(300,editorDrag.width+dx*editorDrag.direction));
+                selectedSceneElement.style.width=width+"%";
+                if (editorDrag.direction<0)
+                    selectedSceneElement.style.left=(editorDrag.left+editorDrag.width-width)+"%";
+            }
+            if (editorDrag.mode==="height") {
+                const height=Math.max(2,Math.min(300,editorDrag.height+dy*editorDrag.direction));
+                selectedSceneElement.style.height=height+"%";
+                if (editorDrag.direction<0)
+                    selectedSceneElement.style.top=(editorDrag.top+editorDrag.height-height)+"%";
+            }
         }
-        if (editorDrag.mode==="width" || editorDrag.mode==="both")
-            selectedSceneElement.style.width=Math.max(2,Math.min(300,editorDrag.width+dx))+"%";
-        if (editorDrag.mode==="height" || editorDrag.mode==="both")
-            selectedSceneElement.style.height=Math.max(2,Math.min(300,editorDrag.height+dy))+"%";
         updateEditorOverlay();
     }
 
-    function scenePointerUp() { editorDrag=null; }
+    function scenePointerUp(event) {
+        if (event && editorPointers.has(event.pointerId)) editorPointers.delete(event.pointerId);
+        if (editorPointers.size===0 && editorDrag) {
+            editorUndoStack.push(editorDrag.before);
+            if (editorUndoStack.length>30) editorUndoStack.shift();
+            editorDrag=null;
+        } else if (editorPointers.size===1 && editorDrag) {
+            const remaining=[...editorPointers.values()][0];
+            const g=getElementGeometry(selectedSceneElement);
+            editorDrag={mode:"move",direction:1,startX:remaining.x,startY:remaining.y,...g,
+                stageRect:document.getElementById("stage").getBoundingClientRect(),
+                before:editorDrag.before};
+        }
+    }
 
     async function saveSceneLayout() {
         const layout=captureSceneLayout();
@@ -535,7 +634,8 @@
             const response=await fetch("/api/scene-layout",{method:"POST",headers:{"Content-Type":"application/json"},body:raw});
             if (!response.ok) throw new Error("HTTP "+response.status);
             const result=await response.json();
-            document.getElementById("scene-editor-hint").textContent="Сохранено в браузере и на сервере телефона.";
+            document.getElementById("scene-editor-hint").textContent="Сохранено. Редактор закрывается.";
+            toggleSceneEditor();
             return result;
         } catch(error) {
             document.getElementById("scene-editor-hint").textContent="Сохранено в браузере, но сервер не подтвердил запись: "+error.message;
@@ -579,6 +679,12 @@
         overlay.addEventListener("pointermove",scenePointerMove);
         overlay.addEventListener("pointerup",scenePointerUp);
         overlay.addEventListener("pointercancel",scenePointerUp);
+        document.getElementById("stage").addEventListener("pointerdown",event=>{
+            if (!sceneEditorActive) return;
+            if (event.target.closest("#scene-editor") || event.target.closest("#editor-selection")) return;
+            if (editableSceneIds.includes(event.target.id)) return;
+            hideEditorSelection();
+        });
         window.addEventListener("resize",()=>{if(sceneEditorActive&&selectedSceneElement)updateEditorOverlay();},{passive:true});
         document.addEventListener("fullscreenchange",()=>{
             if(sceneEditorActive&&selectedSceneElement) requestAnimationFrame(updateEditorOverlay);
