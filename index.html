@@ -198,14 +198,14 @@
     object-fit:fill; object-position:center; z-index:3; pointer-events:none;
 }
 #room-chair {
-    position:absolute; left:12.5%; bottom:-8%; width:75%; height:75%;
+    position:absolute; left:12.5%; bottom:2%; width:75%; height:75%;
     object-fit:contain; object-position:center bottom; z-index:4; pointer-events:none;
 }
 #char-bugor { display:flex; z-index:5; pointer-events:none; }
 #char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
 #room-table {
-    /* Пропорционально увеличиваем весь PNG от центра нижнего края: столешница и фасад остаются единым предметом. */
-    position:absolute; left:-18.75%; bottom:-30.5%; width:137.5%; height:72.5%;
+    /* Сохраняем масштаб и нижнюю границу, открывая больше верхней части цельного PNG стола. */
+    position:absolute; left:-18.75%; bottom:-30.5%; width:137.5%; height:90.5%;
     object-fit:cover; object-position:center bottom; z-index:6; pointer-events:none;
 }
 
