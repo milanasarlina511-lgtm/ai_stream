@@ -364,9 +364,10 @@ async def save_scene_layout(r):
     try:
         data = await r.json()
         elements = data.get("elements", {}) if isinstance(data, dict) else {}
-        if not isinstance(elements, dict):
-            raise ValueError("elements must be an object")
-        clean = {"version": 2, "aspect": "9:16", "saved_at": data.get("saved_at"), "elements": {}}
+        custom_items = data.get("custom_items", {}) if isinstance(data, dict) else {}
+        if not isinstance(elements, dict) or not isinstance(custom_items, dict):
+            raise ValueError("elements and custom_items must be objects")
+        clean = {"version": 3, "aspect": "9:16", "saved_at": data.get("saved_at"), "elements": {}, "custom_items": {}}
         for element_id, item in elements.items():
             if element_id not in SCENE_LAYOUT_IDS or not isinstance(item, dict):
                 continue
@@ -378,8 +379,27 @@ async def save_scene_layout(r):
                 values[key] = round(value, 3)
             if values["width"] <= 0 or values["height"] <= 0:
                 raise ValueError(f"{element_id} size must be positive")
+            values["rotation"] = float(item.get("rotation", 0)) % 360
+            values["zIndex"] = max(1, min(100, int(item.get("zIndex", 1))))
             clean["elements"][element_id] = values
-        if not clean["elements"]:
+        for item_id, item in custom_items.items():
+            if not isinstance(item_id, str) or not re.fullmatch(r"custom_[a-f0-9-]+", item_id) or not isinstance(item, dict):
+                continue
+            filename = item.get("filename", "")
+            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\\.png", filename):
+                continue
+            values = {"filename": filename, "name": str(item.get("name", "PNG"))[:100]}
+            for key in ("left", "top", "width", "height"):
+                value = float(item[key])
+                if not (-300 <= value <= 300):
+                    raise ValueError(f"{item_id}.{key} is out of range")
+                values[key] = round(value, 3)
+            if values["width"] <= 0 or values["height"] <= 0:
+                raise ValueError(f"{item_id} size must be positive")
+            values["rotation"] = float(item.get("rotation", 0)) % 360
+            values["zIndex"] = max(1, min(100, int(item.get("zIndex", 10))))
+            clean["custom_items"][item_id] = values
+        if not clean["elements"] and not clean["custom_items"]:
             raise ValueError("No valid scene elements supplied")
         payload = json.dumps(clean, ensure_ascii=False, indent=2)
         for path in (SCENE_LAYOUT_PATH, SCENE_LAYOUT_PENDING_PATH):
@@ -390,6 +410,32 @@ async def save_scene_layout(r):
         return web.json_response({"ok": True, "saved": len(clean["elements"]), "file": SCENE_LAYOUT_PENDING_PATH})
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         return web.json_response({"ok": False, "error": str(e)}, status=400)
+
+async def upload_scene_asset(r):
+    try:
+        reader = await r.multipart()
+        part = await reader.next()
+        if part is None or part.name != "file":
+            raise ValueError("PNG-файл не найден")
+        if part.filename and not part.filename.lower().endswith(".png"):
+            raise ValueError("Разрешены только PNG")
+        content = await part.read(decode=False)
+        if len(content) > 10 * 1024 * 1024:
+            raise ValueError("Файл больше 10 МБ")
+        if not content.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            raise ValueError("Файл не является корректным PNG")
+        asset_id = "custom_" + str(uuid.uuid4())
+        filename = asset_id + ".png"
+        os.makedirs("assets", exist_ok=True)
+        target = os.path.join("assets", filename)
+        temp = target + ".tmp"
+        with open(temp, "wb") as f:
+            f.write(content)
+        os.replace(temp, target)
+        return web.json_response({"ok": True, "id": asset_id, "filename": filename})
+    except (ValueError, OSError) as e:
+        return web.json_response({"ok": False, "error": str(e)}, status=400)
+
 
 async def delete_scene_layout(r):
     for path in (SCENE_LAYOUT_PATH, SCENE_LAYOUT_PENDING_PATH):
@@ -433,6 +479,7 @@ app.router.add_static('/assets/', 'assets/', show_index=False)
 app.router.add_get('/', get_index)
 app.router.add_get('/api/scene-layout', get_scene_layout)
 app.router.add_post('/api/scene-layout', save_scene_layout)
+app.router.add_post('/api/scene-assets', upload_scene_asset)
 app.router.add_delete('/api/scene-layout', delete_scene_layout)
 app.router.add_get('/ws', websocket_handler)
 
