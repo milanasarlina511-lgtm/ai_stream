@@ -853,7 +853,7 @@ html.obs-display-mode #editor-selection {
             } else {
                 hint.textContent="Сохранено. Редактор закрывается.";
             }
-            toggleSceneEditor();
+            if (!syncToGithub) toggleSceneEditor();
             return result;
         } catch(error) {
             hint.textContent="Сохранено в браузере, но сервер не подтвердил запись: "+error.message;
