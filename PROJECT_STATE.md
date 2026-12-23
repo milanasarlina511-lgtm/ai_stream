@@ -54,6 +54,7 @@ cd ~/ai_stream && python youtube_start.py
 - POST /api/scene-sync формирует SCENE_STATE.md и отправляет в ветку upload/scene-assets только scene_layout.json, SCENE_STATE.md и PNG, указанные в custom_items.
 - SCENE_STATE.md содержит ID объектов, имена, файлы, координаты, размеры, поворот, слой и эффект. Точные значения хранятся в scene_layout.json.
 - Сервер проверяет ветку и состояние origin, не смешивает посторонние staged/unpushed изменения. Если GitHub впереди, сначала нужен git pull --ff-only origin upload/scene-assets.
+- Коммиты реализации: main.py 93e992ded840fbd741bbe82e437e0a47929169d4; index.html 4ce5c7f4bc81df5e3cfb2e754ffbc17fc6df0767; regex fix 80e6a1672104caa55efa16fc893a088a251c067f.
 - Проверка на телефоне ожидает обновления Termux и первого нажатия новой кнопки.
 
 ## Последние известные коммиты
@@ -62,4 +63,4 @@ cd ~/ai_stream && python youtube_start.py
 Локальную синхронизацию после следующих изменений считать подтверждённой только после проверки git rev-parse HEAD и git status.
 
 ## Следующее действие
-Запустить сервер сцены на 8001 точной командой из раздела выше и проверить в браузере сворачивание панели, выбор объекта нажатием и удаление PNG. Не менять сцену или геометрию ради этой проверки.
+Обновить Termux командой git pull --ff-only origin upload/scene-assets, проверить main.py через python -m py_compile main.py, перезапустить сервер на 8001 и проверить кнопку «Сохранить + синхронизировать с GitHub». Не менять сцену или геометрию ради проверки.
