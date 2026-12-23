@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Хата на связи — Тест сцены</title>
+    <script>if (new URLSearchParams(location.search).get("obs") === "1") document.documentElement.classList.add("obs-display-mode");</script>
     <style>
         * { box-sizing: border-box; }
         html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#08090d; color:#fff; font-family:Arial,sans-serif; }
@@ -330,6 +331,26 @@
     #scene-editor select, #scene-editor button { font-size:11px; padding:4px 6px; }
 }
 
+
+/* Чистый вывод сцены для OBS: URL страницы с параметром ?obs=1. */
+html.obs-display-mode, html.obs-display-mode body {
+    width:100%; height:100%; overflow:hidden;
+}
+html.obs-display-mode body {
+    display:grid; place-items:center;
+}
+html.obs-display-mode #stage {
+    width:min(100vw, 56.25dvh);
+    height:min(100dvh, 177.7778vw);
+    aspect-ratio:9 / 16;
+    max-width:none; max-height:none;
+    min-height:0; flex:none; margin:0;
+}
+html.obs-display-mode #chat-panel,
+html.obs-display-mode #scene-editor,
+html.obs-display-mode #editor-selection {
+    display:none !important;
+}
 </style>
 </head>
 <body>
