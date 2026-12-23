@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Хата на связи — Тест сцены</title>
+    <script>if (new URLSearchParams(location.search).get("obs") === "1") document.documentElement.classList.add("obs-display-mode");</script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#08090d; color:#fff; font-family:Arial,sans-serif; }
+        body { display:flex; flex-direction:column; }
+        #stage {
+            position:relative;
+            width:min(100vw, calc((100dvh - 76px) * 9 / 16));
+            height:auto;
+            aspect-ratio:9 / 16;
+            max-width:100%;
+            min-height:0;
+            flex:0 1 auto;
+            margin:auto;
+            background:#17191d url('/assets/room_wall.png') center center / 100% 100% no-repeat;
+            display:flex; justify-content:space-around; align-items:flex-end; padding-bottom:0;
+            border:0; overflow:hidden;
+        }
+        .character {
+            width: 30%; max-width: 150px; height: 210px; border-radius: 20px;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; position: relative; transition: transform 0.2s;
+        }
+        #char-vesely { background: #e63946; }
+        #char-bugor { position: absolute; left: 50%; bottom: 34%; transform: translateX(-50%); background: transparent; width: 58.5%; max-width: none; height: auto; border-radius: 0; z-index: 5; }
+        #char-bugor.active { box-shadow: none; }
+        #char-bugor img { display: block; width: 100%; height: auto; object-fit: contain; object-position: bottom; }
+
+        #bugor-motion {
+            width:100%;
+            transform-origin:50% 100%;
+            animation:bugorBreath 3.8s ease-in-out infinite;
+            will-change:transform;
+        }
+        #bugor-image {
+            display:block;
+            width:100%;
+            height:auto;
+            object-fit:contain;
+            object-position:bottom;
+        }
+
+        @keyframes bugorBreath {
+            0%, 100% { transform: translateY(0) scale(1, 1); }
+            50% { transform: scale(1.006, 1.01); }
+        }
+
+        .active { box-shadow: 0 0 20px rgba(255,255,255,0.5); }
+        .mouth { position: absolute; left: 58%; top: 51%; transform: translate(-50%, -50%); width: 18px; height: 5px; margin: 0; background: #5b2525; border-radius: 50%; z-index: 5;
+            width: 38px; height: 5px; background: #5b2525;
+            border-radius: 10px; margin-top: 20px; transition: height 0.05s;
+        }
+        #chat-panel {
+            flex:0 0 auto; width:100%; padding:9px 12px max(10px, env(safe-area-inset-bottom));
+            background:rgba(15,16,21,.98); border-top:1px solid rgba(255,255,255,.12);
+        }
+        #viewer-comment {
+            display:none; position:absolute; left:12%; right:12%; top:3%; bottom:auto; z-index:6;
+            width:76%; max-width:400px; margin:auto; padding:6px 9px;
+            border-radius:12px; background:linear-gradient(120deg,rgba(8,18,35,.94),rgba(22,10,37,.92));
+            border:1px solid rgba(70,225,255,.8);
+            box-shadow:0 0 7px rgba(0,220,255,.55), inset 0 0 12px rgba(139,70,255,.16), 0 3px 18px #0009;
+            pointer-events:none;
+        }
+        #viewer-comment-name { color:#64eaff; font-size:10px; font-weight:900; margin-bottom:2px; letter-spacing:.65px; text-shadow:0 0 8px #00cfff; }
+        #viewer-comment-text { color:#f4f8ff; font-size:12px; line-height:1.22; overflow-wrap:anywhere; }
+        #chat-form { display:flex; gap:8px; width:100%; align-items:center; }
+        #viewer-name {
+            width:36%; max-width:130px; min-width:86px; flex:0 1 36%;
+            padding:12px 9px; border:0; border-radius:22px; background:#292b32; color:#fff; font-size:13px;
+        }
+        #msgInput {
+            flex:1; min-width:0; padding:13px 15px; border:0; border-radius:24px;
+            background:#292b32; color:#fff; font-size:16px; outline:none;
+        }
+        #msgInput::placeholder { color:#aeb0b8; }
+        #send-button {
+            flex:0 0 auto; padding:13px 17px; border:0; border-radius:22px;
+            background:#ffb703; color:#171717; font-size:15px; font-weight:800;
+        }
+        @media (min-width:700px) {
+            #chat-panel { padding-left:max(16px, calc((100% - 760px)/2)); padding-right:max(16px, calc((100% - 760px)/2)); }
+        }
+    
+#subtitle-words {
+    display: none;
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    top: 14%; /* фактическая позиция выставляется над головой при начале речи */
+    transform: translateX(-50%);
+    width: 78%;
+    max-width: 78%;
+    height: 54px;
+    box-sizing: border-box;
+    overflow: hidden;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0 0.28em;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: rgba(18, 13, 8, .78);
+    border: 1px solid rgba(255,190,75,.38);
+    box-shadow: 0 2px 14px rgba(255,145,35,.13);
+    color: #ffe2a1;
+    text-align: center;
+    font-size: clamp(13px, 2.7vw, 18px);
+    line-height: 1.2;
+    font-weight: 600;
+    pointer-events: none;
+}
+/* Небольшой хвостик облачка вместо длинной линии через лицо */
+#subtitle-words { overflow: visible; position: absolute; }
+#subtitle-words::after {
+    content: "";
+    position: absolute;
+    left: 54%;
+    bottom: -7px;
+    width: 13px;
+    height: 13px;
+    background: rgba(18, 13, 8, .92);
+    border-right: 1px solid rgba(255,255,255,.25);
+    border-bottom: 1px solid rgba(255,255,255,.25);
+    transform: rotate(45deg);
+    border-radius: 0 0 3px 0;
+    z-index: -1;
+}
+/* Две короткие звуковые дуги рядом со ртом */
+#subtitle-pointer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    display: none;
+    overflow: visible;
+    pointer-events: none;
+}
+#subtitle-pointer path {
+    fill:none; stroke:#ffcf4a; stroke-width:.25; stroke-linecap:round;
+    filter:drop-shadow(0 0 1px rgba(0,0,0,.7));
+    transform-box:fill-box; transform-origin:center;
+    opacity:var(--wave-opacity, .35);
+    transform:scale(var(--wave-scale, .72));
+}
+#subtitle-pointer path:nth-child(2) { opacity:calc(var(--wave-opacity, .35) * .72); }
+#subtitle-words .subtitle-word {
+    opacity: 0;
+    animation: subtitleWordIn .16s ease-out forwards;
+}
+@keyframes subtitleWordIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+#stage:fullscreen {
+            position:fixed; inset:0; margin:auto;
+            width:min(100vw, 56.25dvh);
+            height:min(100dvh, 177.7778vw);
+            aspect-ratio:9 / 16;
+            max-width:none; max-height:none; border:0; flex:none;
+        }
+        #stage:fullscreen #desk-front { width:100%; height:100%; }
+        #stream-fullscreen-button { flex:0 0 auto; padding:12px 13px; border:1px solid rgba(255,255,255,.2); border-radius:22px; background:#30343d; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
+    #desk-front { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 62%; z-index:2; pointer-events:none; }
+
+#fire-effect {
+ transform:rotate(-1deg);
+ position:absolute;
+ left:3%;
+ top:44%;
+ width:31%;
+ height:18%;
+ object-fit:contain;
+ z-index:1;
+ pointer-events:none;
+ transform-origin:50% 100%;
+ animation:fireFlicker .45s ease-in-out infinite alternate;
+}
+@keyframes fireFlicker {
+ from { transform:rotate(-3deg) skewX(-0.7deg); opacity:.88; }
+ 50% { transform:rotate(-3deg) skewX(0.5deg); opacity:1; }
+ to { transform:rotate(-3deg) skewX(-0.5deg); opacity:.92; }
+}
+ to { transform:scale(1.02,1.04) skewX(0.5deg); opacity:1; }
+}
+
+
+/* Слои комнаты и персонажа. Бугор находится поверх кресла, но за столом. */
+#fire-effect, #desk-front { display:none !important; }
+#char-bugor { display:flex; z-index:3; pointer-events:none; }
+#char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
+/* Геометрия комнаты под композицию 9:16 из макета Canva. */
+#room-window-view {
+    position:absolute; left:20.7%; top:19.8%; width:70.5%; height:40.5%;
+    object-fit:cover; object-position:center; z-index:1; pointer-events:none;
+}
+#window-fx {
+    position:absolute; left:20.7%; top:19.8%; width:70.5%; height:40.5%;
+    z-index:2; pointer-events:none;
+}
+#room-window-frame {
+    position:absolute; left:18%; top:16.5%; width:75%; height:45.3%;
+    object-fit:fill; object-position:center; z-index:3; pointer-events:none;
+}
+#room-chair {
+    position:absolute; left:12.5%; bottom:5%; width:75%; height:75%;
+    object-fit:contain; object-position:center bottom; z-index:4; pointer-events:none;
+}
+#char-bugor { display:flex; z-index:5; pointer-events:none; }
+#char-bugor.active { box-shadow:none; filter:drop-shadow(0 0 9px rgba(255,200,120,.35)); }
+#room-table {
+    /* Верхняя кромка остаётся на месте; нижнюю часть PNG растягиваем вниз на 15%, закрывая кресло и обои. */
+    position:absolute; left:-18.75%; bottom:-2%; width:137.5%; height:137.5%;
+    object-fit:contain; object-position:center bottom; transform:scaleY(1.15);
+    transform-origin:center top; z-index:6; pointer-events:none;
+}
+
+/* Простые выразительные движения цельного PNG; риг отдельных частей добавим следующим этапом. */
+#char-bugor.is-speaking #bugor-motion { animation:bugorSpeaking .34s ease-in-out infinite; }
+#char-bugor.action-laugh #bugor-motion { animation:bugorLaugh .42s ease-in-out 5; }
+#char-bugor.action-angry_shake #bugor-motion { animation:bugorAngryShake .11s linear 15; }
+#char-bugor.action-dance #bugor-motion { animation:bugorDance .38s ease-in-out 8; }
+#char-bugor.action-surprised #bugor-motion { animation:bugorSurprised .58s ease-out 1; }
+
+@keyframes bugorSpeaking {
+    0%,100% { transform:translateY(0) scale(1,1); }
+    50% { transform:translateY(-2px) scale(1.012,1.008); }
+}
+@keyframes bugorLaugh {
+    0%,100% { transform:rotate(0) translateY(0); }
+    25% { transform:rotate(-2.2deg) translateY(-3px); }
+    75% { transform:rotate(2.2deg) translateY(-2px); }
+}
+@keyframes bugorAngryShake {
+    0%,100% { transform:translateX(0) rotate(0); }
+    25% { transform:translateX(-2px) rotate(-1.5deg); }
+    75% { transform:translateX(2px) rotate(1.5deg); }
+}
+@keyframes bugorDance {
+    0%,100% { transform:rotate(0) translateY(0); }
+    25% { transform:rotate(-3deg) translateY(-4px); }
+    75% { transform:rotate(3deg) translateY(-4px); }
+}
+@keyframes bugorSurprised {
+    0% { transform:translateY(0) scale(1); }
+    35% { transform:translateY(-7px) scale(1.055); }
+    70% { transform:translateY(1px) scale(.99); }
+    100% { transform:translateY(0) scale(1); }
+}
+#subtitle-pointer { z-index:5; }
+#subtitle-words { z-index:6; }
+#viewer-comment { z-index:7; }
+
+/* Редактор сцены: элементы двигаются и масштабируются в координатах самой сцены 9:16. */
+#scene-editor-toggle { flex:0 0 auto; padding:12px 12px; border:1px solid rgba(255,255,255,.2); border-radius:22px; background:#30343d; color:#fff; font-size:13px; font-weight:700; white-space:nowrap; }
+#scene-editor {
+    display:none; position:absolute; z-index:50; top:1.2%; left:2%; width:96%;
+    padding:7px; gap:6px; align-items:center; flex-wrap:wrap;
+    border:1px solid #6be7ff; border-radius:12px;
+    background:rgba(9,12,20,.94); box-shadow:0 3px 16px #0009;
+    font:12px Arial,sans-serif;
+}
+#scene-editor.visible { display:flex; }
+#scene-editor.collapsed { width:auto; min-width:0; padding:5px; }
+#scene-editor.collapsed > :not(#scene-editor-collapse) { display:none !important; }
+#scene-editor-collapse { flex:0 0 auto; }
+#scene-editor select, #scene-editor button {
+    min-height:34px; border:1px solid #596477; border-radius:8px;
+    padding:5px 8px; background:#202633; color:#fff; font-size:12px;
+}
+#scene-upload-label { display:inline-flex; align-items:center; min-height:34px; padding:5px 9px; border:1px solid #4d9fbd; border-radius:8px; background:#123449; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+#scene-image-upload { display:none; }
+#scene-editor button.tool { background:#25384b; border-color:#4b7898; }
+#scene-editor select { flex:1 1 125px; min-width:0; }
+#scene-editor button.save { background:#126c59; border-color:#32c9a5; }
+#scene-editor button.reset { background:#5a2630; border-color:#b75b6a; }
+#scene-editor-hint { flex:1 0 100%; color:#c8d3e2; font-size:11px; line-height:1.25; }
+#editor-selection {
+    display:none; position:absolute; z-index:49; border:2px dashed #6be7ff;
+    background:rgba(70,210,255,.06); touch-action:none; cursor:move;
+}
+#editor-selection.visible { display:block; }
+.editor-handle {
+    position:absolute; width:28px; height:28px; border:2px solid #fff;
+    border-radius:7px; background:#087eae; box-shadow:0 1px 7px #000b;
+    touch-action:none; display:block; z-index:2;
+}
+#editor-selection-handle { right:-10px; bottom:-10px; }
+#editor-delete-item {
+    position:absolute; right:-12px; top:-12px; width:30px; height:30px;
+    padding:0; border:2px solid #fff; border-radius:50%;
+    background:#c83245; color:#fff; font:bold 21px Arial; line-height:25px;
+    text-align:center; box-shadow:0 1px 7px #000b; cursor:pointer; z-index:5;
+    touch-action:manipulation;
+}
+#editor-selection-handle::after { content:"↘"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-width-handle { right:-10px; top:calc(50% - 14px); }
+#editor-width-handle::after { content:"→"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-height-handle { left:calc(50% - 14px); bottom:-10px; }
+#editor-height-handle::after { content:"↓"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-left-handle { left:-10px; top:calc(50% - 14px); }
+#editor-left-handle::after { content:"←"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-top-handle { left:calc(50% - 14px); top:-10px; }
+#editor-top-handle::after { content:"↑"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
+#editor-rotate-handle {
+    left:calc(50% - 14px); top:-48px; width:30px; height:30px;
+    border-radius:50%; background:#a35bdb; border-color:#fff; cursor:grab;
+}
+#editor-rotate-handle::after { content:"↻"; display:block; color:#fff; font:bold 20px Arial; text-align:center; line-height:25px; }
+#scene-layout-export { display:none; flex:1 0 100%; width:100%; min-height:66px; padding:7px; border:1px solid #586477; border-radius:8px; background:#10151e; color:#d7e8f4; font:10px monospace; }
+#scene-layout-export.visible { display:block; }
+#scene-effect-select { flex:1 1 145px; min-width:0; }
+.scene-effect-glow { filter:drop-shadow(0 0 7px rgba(255,55,55,.82)); }
+.scene-effect-warm { filter:sepia(.32) saturate(1.12); }
+.scene-effect-pulse { animation:sceneEffectPulse 2.8s ease-in-out infinite; will-change:opacity; }
+.scene-effect-flicker { animation:sceneEffectFlicker 5.2s linear infinite; will-change:opacity; }
+@keyframes sceneEffectPulse { 0%,100% { opacity:1; } 50% { opacity:.68; } }
+@keyframes sceneEffectFlicker { 0%,18%,22%,55%,58%,100% { opacity:1; } 20%,56% { opacity:.58; } }
+@media (prefers-reduced-motion: reduce) { .scene-effect-pulse, .scene-effect-flicker { animation:none; will-change:auto; } }
+#scene-edit-toggle-wrap { display:contents; }
+@media (max-width:380px) {
+    #scene-editor { gap:4px; padding:5px; }
+    #scene-editor select, #scene-editor button { font-size:11px; padding:4px 6px; }
+}
+
+
+/* Чистый вывод сцены для OBS: URL страницы с параметром ?obs=1. */
+html.obs-display-mode, html.obs-display-mode body {
+    width:100%; height:100%; overflow:hidden;
+}
+html.obs-display-mode body {
+    display:grid; place-items:center;
+}
+html.obs-display-mode #stage {
+    width:min(100vw, 56.25dvh);
+    height:min(100dvh, 177.7778vw);
+    aspect-ratio:9 / 16;
+    max-width:none; max-height:none;
+    min-height:0; flex:none; margin:0;
+}
+html.obs-display-mode #chat-panel,
+html.obs-display-mode #scene-editor,
+html.obs-display-mode #editor-selection {
+    display:none !important;
+}
+</style>
+</head>
+<body>
+
+<div id="stage">
+    <img id="room-window-view" src="/assets/room_window_night.png" alt="">
+    <canvas id="window-fx" aria-hidden="true"></canvas>
+    <img id="room-chair" src="/assets/room_chair.png" alt="">
+    <img id="room-window-frame" src="/assets/room_window_frame.png" alt="">
+    <img id="room-table" src="/assets/room_table.png" alt="">
+    <div id="char-bugor" class="character">
+        <div id="bugor-motion">
+            <img id="bugor-image" src="/assets/bugor_open_closed.png" alt="Бугор">
+        </div>
+    </div>
+    <img id="desk-front" src="/assets/desk_front.png" alt="">
+    <svg id="subtitle-pointer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path id="subtitle-pointer-line" d=""></path>
+        <path id="subtitle-pointer-wave2" d=""></path>
+    </svg>
+    <div id="subtitle-words"></div>
+    <div id="viewer-comment">
+        <div id="viewer-comment-name"></div>
+        <div id="viewer-comment-text"></div>
+    </div>
+    <div id="scene-editor" aria-label="Редактор сцены">
+        <button id="scene-editor-collapse" type="button" class="tool" onclick="toggleSceneEditorPanel()">Свернуть ▴</button>
+        <select id="scene-editor-target" aria-label="Выбрать предмет">
+            <option value="room-window-view">Вид из окна</option>
+            <option value="room-window-frame">Оконная рама</option>
+            <option value="room-chair">Кресло</option>
+            <option value="char-bugor">Бугор</option>
+            <option value="room-table">Стол</option>
+        </select>
+        <select id="scene-effect-select" aria-label="Эффект выбранного предмета">
+            <option value="none">Эффекты: выкл.</option>
+            <option value="glow">Красное свечение</option>
+            <option value="pulse">Плавная пульсация</option>
+            <option value="flicker">Лёгкое мерцание</option>
+            <option value="warm">Тёплый оттенок</option>
+        </select>
+        <label id="scene-upload-label" for="scene-image-upload">＋ Добавить PNG</label>
+        <input id="scene-image-upload" type="file" accept="image/png,.png" onchange="handleSceneImageUpload(this.files[0]); this.value='';">
+         <button type="button" class="tool" onclick="changeSelectedLayer(1)">Слой +</button>
+        <button type="button" class="tool" onclick="changeSelectedLayer(-1)">Слой −</button>
+        <button type="button" class="save" onclick="saveSceneLayout()">Сохранить проект</button>
+        <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
+        <button type="button" class="reset" onclick="undoSceneEdit()">↶ Отменить</button>
+        <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
+        <div id="scene-editor-hint">Перетаскивай предмет. Голубые ручки меняют размер, фиолетовая круглая ручка сверху свободно вращает его. Сохранение работает через сервер.</div>
+        <textarea id="scene-layout-export" readonly aria-label="Пакет настроек для передачи"></textarea>
+    </div>
+    <div id="editor-selection" aria-hidden="true">
+        <div id="editor-selection-handle" class="editor-handle" data-mode="both"></div>
+        <div id="editor-width-handle" class="editor-handle" data-mode="width"></div>
+        <div id="editor-height-handle" class="editor-handle" data-mode="height" data-direction="1"></div>
+        <div id="editor-left-handle" class="editor-handle" data-mode="width" data-direction="-1"></div>
+        <div id="editor-top-handle" class="editor-handle" data-mode="height" data-direction="-1"></div>
+        <div id="editor-rotate-handle" class="editor-handle" data-mode="rotate" aria-label="Повернуть предмет"></div>
+        <button id="editor-delete-item" type="button" aria-label="Удалить выбранный PNG"
+            onpointerdown="event.stopPropagation()" onclick="deleteSelectedSceneItem(event)">×</button>
+    </div>
+</div>
+
+<div id="chat-panel">
+    <form id="chat-form" onsubmit="sendMsg(); return false;">
+        <input id="viewer-name" type="text" value="МИСТЕР КОРАБЛЬ" maxlength="24" aria-label="Имя зрителя">
+        <input type="text" id="msgInput" placeholder="Написать комментарий..." autocomplete="off">
+        <button id="send-button" type="submit">Отправить</button>
+        <button id="scene-edit-toggle" type="button" onclick="toggleSceneEditor()">⚙ Редактор</button>
+        <button id="stream-fullscreen-button" type="button" onclick="enterStreamFullscreen()">⛶ Стрим</button>
+    </form>
+</div>
+
+<script src="/piper/vendor/ort/ort.wasm.min.js"></script>
+<script src="/piper/vendor/phonemize/piper_phonemize.js"></script>
+<script src="/piper/piper-browser.js"></script>
+<script>
+
+    // Редактор сцены: серверное сохранение + локальная копия.
+    const sceneLayoutKey = "ai_stream_scene_layout_v2";
+    const editableSceneIds = ["room-window-view", "room-window-frame", "room-chair", "char-bugor", "room-table"];
+    let sceneEditorActive = false;
+    let selectedSceneElement = null;
+    let editorDrag = null;
+    let editorPointers = new Map();
+    let editorUndoStack = [];
+    let sceneEffects = {};
+    const validSceneEffects = new Set(["none","glow","pulse","flicker","warm"]);
+    const customSceneItems = {};
+    let sceneEditorPanelCollapsed = false;
+
+    function toggleSceneEditorPanel() {
+        sceneEditorPanelCollapsed = !sceneEditorPanelCollapsed;
+        const panel = document.getElementById("scene-editor");
+        const button = document.getElementById("scene-editor-collapse");
+        panel.classList.toggle("collapsed", sceneEditorPanelCollapsed);
+        button.textContent = sceneEditorPanelCollapsed ? "⚙ Настройки ▾" : "Свернуть ▴";
+    }
+
+    function deleteSelectedSceneItem(event) {
+        event?.stopPropagation();
+        const el = selectedSceneElement;
+        if (!el || !el.classList.contains("custom-scene-item")) return;
+        const id = el.id;
+        const option = document.querySelector('#scene-editor-target option[value="' + id + '"]');
+        if (option) option.remove();
+        el.remove();
+        delete customSceneItems[id];
+        delete sceneEffects[id];
+        selectedSceneElement = null;
+        document.getElementById("editor-selection").classList.remove("visible");
+        const target = document.getElementById("scene-editor-target");
+        if (target.options.length) {
+            target.value = target.options[0].value;
+            selectSceneElement(target.value);
+        }
+        document.getElementById("scene-editor-hint").textContent =
+            "Предмет удалён со сцены. Нажми «Сохранить проект», чтобы закрепить изменение.";
+    }
+
+    function applySceneEffect(id,effect) {
+        const el=document.getElementById(id);
+        if(!el) return;
+        const safe=validSceneEffects.has(effect)?effect:"none";
+        el.classList.remove("scene-effect-glow","scene-effect-pulse","scene-effect-flicker","scene-effect-warm");
+        if(id==="char-bugor") { delete sceneEffects[id]; return; }
+        if(safe!=="none") el.classList.add("scene-effect-"+safe);
+        if(safe==="none") delete sceneEffects[id]; else sceneEffects[id]=safe;
+    }
+    function updateSceneEffectControl() {
+        const control=document.getElementById("scene-effect-select");
+        if(!control || !selectedSceneElement) return;
+        const isBugor=selectedSceneElement.id==="char-bugor";
+        control.disabled=isBugor;
+        control.value=isBugor?"none":(sceneEffects[selectedSceneElement.id]||"none");
+        control.title=isBugor?"Эффекты Бугра отключены, чтобы не затронуть анимацию речи.":"Эффект применяется только к выбранному предмету.";
+    }
+
+    function getElementGeometry(el) {
+        const stageRect=document.getElementById("stage").getBoundingClientRect();
+        return {left:el.offsetLeft/stageRect.width*100,top:el.offsetTop/stageRect.height*100,
+            width:el.offsetWidth/stageRect.width*100,height:el.offsetHeight/stageRect.height*100};
+    }
+
+    function snapshotScene() {
+        const snapshot={};
+        for (const id of editableSceneIds) {
+            const el=document.getElementById(id);
+            if (el) snapshot[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||1};
+        }
+        snapshot.custom={};
+        for (const id of Object.keys(customSceneItems)) {
+            const el=document.getElementById(id);
+            if(el) snapshot.custom[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||10};
+        }
+        snapshot.effects={...sceneEffects};
+        return snapshot;
+    }
+
+    function restoreSceneSnapshot(snapshot) {
+        if (!snapshot) return;
+        for (const [id,g] of Object.entries(snapshot)) {
+            if(id==="custom" || id==="effects") continue;
+            const el=document.getElementById(id); if(!el) continue;
+            el.style.left=g.left+"%"; el.style.top=g.top+"%"; el.style.width=g.width+"%"; el.style.height=g.height+"%";
+            el.style.bottom="auto"; el.dataset.rotation=String(Number(g.rotation)||0);
+            el.style.transform=Number(g.rotation)?"rotate("+Number(g.rotation)+"deg)":"none";
+            if(Number.isFinite(Number(g.zIndex))) el.style.zIndex=String(g.zIndex);
+        }
+        for(const [id,g] of Object.entries(snapshot.custom || {})) {
+            const el=document.getElementById(id); if(!el) continue;
+            for(const k of ["left","top","width","height"]) el.style[k]=g[k]+"%";
+            el.dataset.rotation=String(Number(g.rotation)||0); el.style.transform=Number(g.rotation)?"rotate("+Number(g.rotation)+"deg)":"none";
+            el.style.zIndex=String(g.zIndex||10);
+        }
+        sceneEffects={...(snapshot.effects||{})};
+        for(const id of [...editableSceneIds,...Object.keys(customSceneItems)]) applySceneEffect(id,sceneEffects[id]||"none");
+        if (selectedSceneElement) { updateEditorOverlay(); updateSceneEffectControl(); }
+    }
+
+    function undoSceneEdit() {
+        const previous=editorUndoStack.pop();
+        if (!previous) {
+            document.getElementById("scene-editor-hint").textContent="Отменять пока нечего.";
+            return;
+        }
+        restoreSceneSnapshot(previous);
+        document.getElementById("scene-editor-hint").textContent="Последнее изменение отменено.";
+    }
+
+    function readSceneLayout() {
+        try { return JSON.parse(localStorage.getItem(sceneLayoutKey) || "{}"); }
+        catch (_) { return {}; }
+    }
+
+    function captureSceneLayout() {
+        const data={};
+        for(const id of editableSceneIds) {
+            const el=document.getElementById(id); if(!el) continue;
+            data[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||1};
+        }
+        const custom={};
+        for(const [id,item] of Object.entries(customSceneItems)) {
+            const el=document.getElementById(id); if(!el) continue;
+            custom[id]={filename:item.filename,name:item.name,...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||10};
+        }
+        return {version:3,aspect:"9:16",saved_at:new Date().toISOString(),elements:data,custom_items:custom,effects:{...sceneEffects}};
+    }
+
+    function ensureCustomSceneItem(id,item) {
+        if(!/^custom_[a-f0-9-]+$/.test(id)||!item||!/^custom_[a-f0-9-]+\.png$/.test(item.filename||"")) return null;
+        let el=document.getElementById(id);
+        if(!el) {
+            el=document.createElement("img"); el.id=id; el.className="custom-scene-item";
+            el.alt=item.name||"Добавленный предмет"; el.draggable=false;
+            Object.assign(el.style,{position:"absolute",objectFit:"contain",pointerEvents:"none",transformOrigin:"center center"});
+            document.getElementById("stage").appendChild(el);
+            const option=document.createElement("option"); option.value=id; option.textContent=item.name||"PNG";
+            document.getElementById("scene-editor-target").appendChild(option);
+        }
+        el.src="/assets/"+item.filename;
+        customSceneItems[id]={filename:item.filename,name:item.name||"PNG"};
+        return el;
+    }
+
+    async function handleSceneImageUpload(file) {
+        if(!file) return;
+        const hint=document.getElementById("scene-editor-hint");
+        if((file.type && file.type!=="image/png")||!file.name.toLowerCase().endsWith(".png")) {hint.textContent="Нужен PNG-файл.";return;}
+        if(file.size>10*1024*1024) {hint.textContent="Максимальный размер PNG — 10 МБ.";return;}
+        hint.textContent="Загружаю PNG на сервер...";
+        try {
+            const form=new FormData(); form.append("file",file,file.name);
+            const response=await fetch("/api/scene-assets",{method:"POST",body:form});
+            const result=await response.json();
+            if(!response.ok||!result.ok) throw new Error(result.error||("HTTP "+response.status));
+            const name=file.name.replace(/\.png$/i,"");
+            const item={filename:result.filename,name,left:35,top:35,width:30,height:25,rotation:0,zIndex:10};
+            const el=ensureCustomSceneItem(result.id,item);
+            el.style.left=item.left+"%";el.style.top=item.top+"%";el.style.width=item.width+"%";el.style.height=item.height+"%";
+            el.style.zIndex="10";document.getElementById("scene-editor-target").value=result.id;
+            selectSceneElement(result.id);hint.textContent="PNG загружен. Расставь его и нажми «Сохранить проект».";
+        } catch(e) {hint.textContent="Ошибка загрузки PNG: "+e.message;}
+    }
+
+    function rotateSelected(degrees) {
+        if(!selectedSceneElement) return;
+        editorUndoStack.push(snapshotScene()); if(editorUndoStack.length>30) editorUndoStack.shift();
+        const el=selectedSceneElement, rotation=((Number(el.dataset.rotation)||0)+degrees)%360;
+        el.dataset.rotation=String(rotation); el.style.transform="rotate("+rotation+"deg)";
+        updateEditorOverlay();
+    }
+
+    function changeSelectedLayer(direction) {
+        if(!selectedSceneElement) return;
+        editorUndoStack.push(snapshotScene()); if(editorUndoStack.length>30) editorUndoStack.shift();
+        const el=selectedSceneElement, current=Number(getComputedStyle(el).zIndex)||1;
+        el.style.zIndex=String(Math.max(1,Math.min(100,current+direction)));
+        updateEditorOverlay();
+    }
+
+    function applySceneLayout(layout) {
+        const data = layout && layout.elements ? layout.elements : layout;
+        if (!data || typeof data !== "object") return;
+        for (const id of editableSceneIds) {
+            const item = data[id];
+            const el = document.getElementById(id);
+            if (!item || !el || !["left","top","width","height"].every(k => Number.isFinite(Number(item[k])))) continue;
+            el.style.left = Number(item.left) + "%";
+            el.style.top = Number(item.top) + "%";
+            el.style.width = Number(item.width) + "%";
+            el.style.height = Number(item.height) + "%";
+            el.style.bottom = "auto";
+            const rotation=Number(item.rotation)||0; el.dataset.rotation=String(rotation);
+            el.style.transform=rotation?"rotate("+rotation+"deg)":"none";
+            if(Number.isFinite(Number(item.zIndex))) el.style.zIndex=String(item.zIndex);
+            el.style.objectFit = "fill";
+        }
+        for(const [id,item] of Object.entries(layout.custom_items||{})) {
+            const el=ensureCustomSceneItem(id,item); if(!el) continue;
+            for(const k of ["left","top","width","height"]) el.style[k]=Number(item[k])+"%";
+            const rotation=Number(item.rotation)||0; el.dataset.rotation=String(rotation);
+            el.style.transform=rotation?"rotate("+rotation+"deg)":"none"; el.style.zIndex=String(Number(item.zIndex)||10);
+        }
+        sceneEffects={};
+        for(const [id,effect] of Object.entries(layout.effects||{})) {
+            const validId=editableSceneIds.includes(id)||/^custom_[a-f0-9-]+$/.test(id);
+            if(validId && id!=="char-bugor" && validSceneEffects.has(effect) && effect!=="none") sceneEffects[id]=effect;
+        }
+        for(const id of [...editableSceneIds,...Object.keys(customSceneItems)]) applySceneEffect(id,sceneEffects[id]||"none");
+    }
+
+    async function loadSceneLayout() {
+        try {
+            const response = await fetch("/api/scene-layout", {cache:"no-store"});
+            if (response.ok) {
+                const layout = await response.json();
+                if (layout && layout.elements) {
+                    applySceneLayout(layout);
+                    localStorage.setItem(sceneLayoutKey, JSON.stringify(layout));
+                    return;
+                }
+            }
+        } catch (error) { console.warn("Не удалось загрузить сцену с сервера:", error); }
+        applySceneLayout(readSceneLayout());
+    }
+
+    function toggleSceneEditor() {
+        const stage = document.getElementById("stage");
+        const panel = document.getElementById("scene-editor");
+        const target = document.getElementById("scene-editor-target");
+        const toggle = document.getElementById("scene-edit-toggle");
+        sceneEditorActive = !sceneEditorActive;
+        panel.classList.toggle("visible", sceneEditorActive);
+        stage.classList.toggle("scene-editing", sceneEditorActive);
+        toggle.textContent = sceneEditorActive ? "✓ Готово" : "⚙ Редактор";
+
+        if (sceneEditorActive) {
+            selectSceneElement(target.value);
+            // Открываем именно сцену 9:16, чтобы раскладка выполнялась в размере стрима.
+            if (!document.fullscreenElement && stage.requestFullscreen) {
+                stage.requestFullscreen().then(() => {
+                    requestAnimationFrame(() => {
+                        if (sceneEditorActive) selectSceneElement(target.value);
+                    });
+                }).catch(error => {
+                    console.warn("Не удалось открыть редактор на весь экран:", error);
+                    document.getElementById("scene-editor-hint").textContent =
+                        "Полный экран недоступен в этом браузере. Редактор остался в обычном режиме.";
+                    requestAnimationFrame(() => {
+                        if (sceneEditorActive) selectSceneElement(target.value);
+                    });
+                });
+            }
+        } else {
+            hideEditorSelection();
+            if (document.fullscreenElement === stage && document.exitFullscreen) {
+                document.exitFullscreen().catch(error =>
+                    console.warn("Не удалось закрыть полный экран:", error)
+                );
+            }
+        }
+    }
+
+    function selectSceneElement(id) {
+        const stage = document.getElementById("stage");
+        const el = document.getElementById(id);
+        const overlay = document.getElementById("editor-selection");
+        if (!el || !stage || !sceneEditorActive) return;
+        selectedSceneElement = el;
+        const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+        const left=(r.left-sr.left)/sr.width*100, top=(r.top-sr.top)/sr.height*100;
+        const width=r.width/sr.width*100, height=r.height/sr.height*100;
+        el.style.left=left+"%"; el.style.top=top+"%"; el.style.width=width+"%"; el.style.height=height+"%";
+        el.style.bottom="auto";
+        if(!el.dataset.rotation) el.style.transform="none";
+        el.style.objectFit=el.classList.contains("custom-scene-item")?"contain":"fill";
+        overlay.style.left=left+"%"; overlay.style.top=top+"%";
+        overlay.style.width=width+"%"; overlay.style.height=height+"%";
+        overlay.classList.add("visible");
+        document.getElementById("editor-delete-item").style.display =
+            el.classList.contains("custom-scene-item") ? "block" : "none";
+        updateSceneEffectControl();
+    }
+
+    function hideEditorSelection() {
+        document.getElementById("editor-selection").classList.remove("visible");
+        selectedSceneElement = null;
+    }
+
+    function updateEditorOverlay() {
+        if (!selectedSceneElement) return;
+        const stage=document.getElementById("stage"), sr=stage.getBoundingClientRect(), r=selectedSceneElement.getBoundingClientRect();
+        const overlay=document.getElementById("editor-selection");
+        overlay.style.left=((r.left-sr.left)/sr.width*100)+"%";
+        overlay.style.top=((r.top-sr.top)/sr.height*100)+"%";
+        overlay.style.width=(r.width/sr.width*100)+"%";
+        overlay.style.height=(r.height/sr.height*100)+"%";
+    }
+
+    function scenePointerDown(event) {
+        if (!sceneEditorActive || !selectedSceneElement) return;
+        event.preventDefault();
+        const overlay=document.getElementById("editor-selection");
+        overlay.setPointerCapture(event.pointerId);
+        if (editorPointers.size===0) {
+            const g=getElementGeometry(selectedSceneElement);
+            editorDrag={
+                mode:event.target.dataset.mode || "move",
+                direction:Number(event.target.dataset.direction || "1"),
+                startX:event.clientX, startY:event.clientY,
+                ...g,
+                stageRect:document.getElementById("stage").getBoundingClientRect(),
+                before:snapshotScene()
+            };
+            if (editorDrag.mode==="rotate") {
+                const rect=selectedSceneElement.getBoundingClientRect();
+                editorDrag.centerX=rect.left+rect.width/2;
+                editorDrag.centerY=rect.top+rect.height/2;
+                editorDrag.startAngle=Math.atan2(event.clientY-editorDrag.centerY,event.clientX-editorDrag.centerX);
+                editorDrag.startRotation=Number(selectedSceneElement.dataset.rotation)||0;
+            }
+        }
+        editorPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+        if (editorPointers.size===2) {
+            const pts=[...editorPointers.values()];
+            editorDrag.pinchStart=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y) || 1;
+            editorDrag.pinchWidth=getElementGeometry(selectedSceneElement).width;
+            editorDrag.pinchHeight=getElementGeometry(selectedSceneElement).height;
+        }
+    }
+
+    function scenePointerMove(event) {
+        if (!editorDrag || !selectedSceneElement || !editorPointers.has(event.pointerId)) return;
+        event.preventDefault();
+        editorPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+        const stage=editorDrag.stageRect;
+        if (editorPointers.size>=2) {
+            const pts=[...editorPointers.values()];
+            const distance=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
+            const scale=Math.max(0.15,Math.min(6,distance/editorDrag.pinchStart));
+            const g=getElementGeometry(selectedSceneElement);
+            const centerX=g.left+g.width/2, centerY=g.top+g.height/2;
+            const width=Math.max(2,Math.min(300,editorDrag.pinchWidth*scale));
+            const height=Math.max(2,Math.min(300,editorDrag.pinchHeight*scale));
+            selectedSceneElement.style.width=width+"%";
+            selectedSceneElement.style.height=height+"%";
+            selectedSceneElement.style.left=(centerX-width/2)+"%";
+            selectedSceneElement.style.top=(centerY-height/2)+"%";
+        } else if (editorDrag.mode==="rotate") {
+            const angle=Math.atan2(event.clientY-editorDrag.centerY,event.clientX-editorDrag.centerX);
+            const rotation=editorDrag.startRotation+(angle-editorDrag.startAngle)*180/Math.PI;
+            selectedSceneElement.dataset.rotation=String(rotation);
+            selectedSceneElement.style.transform="rotate("+rotation+"deg)";
+        } else {
+            const dx=(event.clientX-editorDrag.startX)/stage.width*100;
+            const dy=(event.clientY-editorDrag.startY)/stage.height*100;
+            if (editorDrag.mode==="move") {
+                selectedSceneElement.style.left=Math.max(-250,Math.min(250,editorDrag.left+dx))+"%";
+                selectedSceneElement.style.top=Math.max(-250,Math.min(250,editorDrag.top+dy))+"%";
+            }
+            if (editorDrag.mode==="both") {
+                selectedSceneElement.style.width=Math.max(2,Math.min(300,editorDrag.width+dx))+"%";
+                selectedSceneElement.style.height=Math.max(2,Math.min(300,editorDrag.height+dy))+"%";
+            }
+            if (editorDrag.mode==="width") {
+                const width=Math.max(2,Math.min(300,editorDrag.width+dx*editorDrag.direction));
+                selectedSceneElement.style.width=width+"%";
+                if (editorDrag.direction<0)
+                    selectedSceneElement.style.left=(editorDrag.left+editorDrag.width-width)+"%";
+            }
+            if (editorDrag.mode==="height") {
+                const height=Math.max(2,Math.min(300,editorDrag.height+dy*editorDrag.direction));
+                selectedSceneElement.style.height=height+"%";
+                if (editorDrag.direction<0)
+                    selectedSceneElement.style.top=(editorDrag.top+editorDrag.height-height)+"%";
+            }
+        }
+        updateEditorOverlay();
+    }
+
+    function scenePointerUp(event) {
+        if (event && editorPointers.has(event.pointerId)) editorPointers.delete(event.pointerId);
+        if (editorPointers.size===0 && editorDrag) {
+            editorUndoStack.push(editorDrag.before);
+            if (editorUndoStack.length>30) editorUndoStack.shift();
+            editorDrag=null;
+        } else if (editorPointers.size===1 && editorDrag) {
+            const remaining=[...editorPointers.values()][0];
+            const g=getElementGeometry(selectedSceneElement);
+            editorDrag={mode:"move",direction:1,startX:remaining.x,startY:remaining.y,...g,
+                stageRect:document.getElementById("stage").getBoundingClientRect(),
+                before:editorDrag.before};
+        }
+    }
+
+    async function saveSceneLayout() {
+        const layout=captureSceneLayout();
+        const raw=JSON.stringify(layout);
+        localStorage.setItem(sceneLayoutKey,raw);
+        try {
+            const response=await fetch("/api/scene-layout",{method:"POST",headers:{"Content-Type":"application/json"},body:raw});
+            if (!response.ok) throw new Error("HTTP "+response.status);
+            const result=await response.json();
+            document.getElementById("scene-editor-hint").textContent="Сохранено. Редактор закрывается.";
+            toggleSceneEditor();
+            return result;
+        } catch(error) {
+            document.getElementById("scene-editor-hint").textContent="Сохранено в браузере, но сервер не подтвердил запись: "+error.message;
+            return null;
+        }
+    }
+
+    async function sendSceneLayoutToServer() {
+        const layout=captureSceneLayout();
+        const raw=JSON.stringify(layout,null,2);
+        localStorage.setItem(sceneLayoutKey,JSON.stringify(layout));
+        const hint=document.getElementById("scene-editor-hint");
+        const output=document.getElementById("scene-layout-export");
+        hint.textContent="Передаю настройки серверу...";
+        try {
+            const response=await fetch("/api/scene-layout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(layout)});
+            if (!response.ok) throw new Error("HTTP "+response.status);
+            const result=await response.json();
+            output.value=raw;
+            output.classList.add("visible");
+            try { await navigator.clipboard.writeText(raw); hint.textContent="Настройки сохранены на сервере телефона и скопированы. Вставь JSON сюда в чат."; }
+            catch (_) { hint.textContent="Настройки сохранены на сервере. Скопируй JSON из поля ниже и пришли сюда."; }
+        } catch(error) {
+            hint.textContent="Не удалось передать настройки серверу: "+error.message;
+            output.value=raw; output.classList.add("visible");
+        }
+    }
+
+    async function resetSceneLayout() {
+        localStorage.removeItem(sceneLayoutKey);
+        try { await fetch("/api/scene-layout",{method:"DELETE"}); } catch (_) {}
+        location.reload();
+    }
+
+    function initSceneEditor() {
+        const target=document.getElementById("scene-editor-target");
+        const overlay=document.getElementById("editor-selection");
+        if (!target || !overlay) return;
+        target.addEventListener("change",event=>selectSceneElement(event.target.value));
+        document.getElementById("scene-effect-select").addEventListener("change",event=>{
+            if(!selectedSceneElement || selectedSceneElement.id==="char-bugor") return;
+            editorUndoStack.push(snapshotScene());
+            if(editorUndoStack.length>30) editorUndoStack.shift();
+            applySceneEffect(selectedSceneElement.id,event.target.value);
+            document.getElementById("scene-editor-hint").textContent="Эффект применён. Он сохранится вместе со сценой.";
+        });
+        overlay.addEventListener("pointerdown",scenePointerDown);
+        overlay.addEventListener("pointermove",scenePointerMove);
+        overlay.addEventListener("pointerup",scenePointerUp);
+        overlay.addEventListener("pointercancel",scenePointerUp);
+        document.getElementById("stage").addEventListener("pointerdown",event=>{
+            if (!sceneEditorActive) return;
+            if (event.target.closest("#scene-editor") || event.target.closest("#editor-selection")) return;
+            const candidates=[...editableSceneIds,...Object.keys(customSceneItems)]
+                .map(id=>document.getElementById(id))
+                .filter(el=>{
+                    if(!el || getComputedStyle(el).display==="none") return false;
+                    const r=el.getBoundingClientRect();
+                    return event.clientX>=r.left && event.clientX<=r.right &&
+                           event.clientY>=r.top && event.clientY<=r.bottom;
+                })
+                .sort((a,b)=>(Number(getComputedStyle(b).zIndex)||0)-(Number(getComputedStyle(a).zIndex)||0));
+            const hit=candidates[0];
+            if(hit) {
+                if(selectedSceneElement!==hit) {
+                    document.getElementById("scene-editor-target").value=hit.id;
+                    selectSceneElement(hit.id);
+                }
+                return;
+            }
+            hideEditorSelection();
+        });
+        window.addEventListener("resize",()=>{if(sceneEditorActive&&selectedSceneElement)updateEditorOverlay();},{passive:true});
+        document.addEventListener("fullscreenchange",()=>{
+            if(sceneEditorActive&&selectedSceneElement) requestAnimationFrame(updateEditorOverlay);
+        });
+        loadSceneLayout();
+    }
+
+    if (document.readyState==="loading") document.addEventListener("DOMContentLoaded",initSceneEditor,{once:true});
+    else initSceneEditor();
+
+    async function enterStreamFullscreen() {
+        const stage = document.getElementById("stage");
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else if (stage.requestFullscreen) {
+                await stage.requestFullscreen();
+            } else {
+                alert("Полный экран не поддерживается этим браузером.");
+            }
+        } catch (error) {
+            console.error("Не удалось включить полный экран:", error);
+            alert("Браузер не разрешил полный экран. Нажми кнопку ещё раз.");
+        }
+    }
+
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onopen = () => console.log("WebSocket: соединение с сервером установлено");
+    ws.onerror = (event) => console.error("WebSocket: ошибка соединения", event);
+    ws.onclose = (event) => console.warn("WebSocket: соединение закрыто", event.code, event.reason);
+    let audioCtx, analyser, dataArray;
+
+    // Разблокируем звук первым касанием страницы, а не только кнопкой отправки.
+    let audioUnlockStarted = false;
+    async function unlockAudio() {
+        if (audioUnlockStarted) return;
+        audioUnlockStarted = true;
+        try {
+            initAudio();
+            if (audioCtx.state === "suspended") await audioCtx.resume();
+            console.log("Аудио браузера:", audioCtx.state);
+        } catch (error) {
+            audioUnlockStarted = false;
+            console.error("Не удалось разблокировать звук:", error);
+        }
+    }
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
+    const voiceFiles = {
+        bugor: {onnx: "/piper/ru_RU-ruslan-medium.onnx", config: "/piper/ru_RU-ruslan-medium.onnx.json"},
+    };
+    const voiceEngines = {};
+    let voicesLoading = null;
+    async function loadVoices() {
+        if (voicesLoading) return voicesLoading;
+        voicesLoading = (async () => {
+            for (const [name, files] of Object.entries(voiceFiles)) {
+                voiceEngines[name] = await Piper.createEngine(files.onnx, files.config);
+            }
+            await Piper.getPhonemizer();
+        })();
+        return voicesLoading;
+    }
+    let currentMouth = null;
+    const queue = [];
+    let isPlaying = false;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+            animateMouth();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        // Звук разблокируется первым нажатием на отправку комментария.
+    }
+
+    function sendMsg() {
+        const input = document.getElementById('msgInput');
+        const text = input.value.trim();
+        if (!text || ws.readyState !== WebSocket.OPEN) return;
+        // Первое нажатие на «Отправить» одновременно разрешает браузеру звук.
+        if (!audioCtx) initAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const name = (document.getElementById('viewer-name').value.trim() || "ЗРИТЕЛЬ").toUpperCase();
+        ws.send(JSON.stringify({name, text}));
+        input.value = '';
+        input.focus();
+    }
+
+    function showViewerComment(name, text) {
+        const card = document.getElementById("viewer-comment");
+        document.getElementById("viewer-comment-name").textContent = name;
+        document.getElementById("viewer-comment-text").textContent = text;
+        card.style.display = "block";
+    }
+
+    ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        queue.push(data);
+        if (!isPlaying) playNext();
+    };
+
+    
+let subtitleFrameId = null;
+
+function showWordSubtitles(text, duration, startAt) {
+    const box = document.getElementById("subtitle-words");
+    const words = (text || "").trim().split(/\s+/).filter(Boolean);
+
+    if (subtitleFrameId !== null) {
+        cancelAnimationFrame(subtitleFrameId);
+        subtitleFrameId = null;
+    }
+    box.replaceChildren();
+
+    if (!words.length) {
+        box.style.display = "none";
+        document.getElementById("subtitle-pointer").style.display = "none";
+        return;
+    }
+
+    // Оценка слогов задаёт относительное время появления каждого слова.
+    const getWeight = (word) => {
+        const clean = word.toLowerCase().replace(/[^а-яёa-z0-9]/gi, "");
+        const syllables = (clean.match(/[аеёиоуыэюяaeiouy]/gi) || []).length;
+        return Math.max(1, syllables);
+    };
+
+    const items = [];
+    let phraseIndex = 0;
+    let phraseLength = 0;
+    let totalWeight = 0;
+
+    for (const word of words) {
+        const weight = getWeight(word);
+        items.push({ word, phraseIndex, weight });
+        phraseLength++;
+        totalWeight += weight;
+
+        if (phraseLength >= 5 || /[.!?…,:;]$/.test(word)) {
+            phraseIndex++;
+            phraseLength = 0;
+        }
+    }
+
+    let elapsedWeight = 0;
+    for (const item of items) {
+        item.at = Math.max(0, duration) * elapsedWeight / Math.max(1, totalWeight);
+        elapsedWeight += item.weight;
+    }
+
+    let nextIndex = 0;
+    let visiblePhrase = -1;
+    box.style.display = "flex";
+    updateSubtitlePointer();
+
+    function updateSubtitlePointer() {
+        const stage = document.getElementById("stage");
+        const character = document.getElementById("char-bugor");
+        const stageRect = stage.getBoundingClientRect();
+        const boxRect = box.getBoundingClientRect();
+        const characterRect = character.getBoundingClientRect();
+
+        if (!stageRect.width || !stageRect.height || !characterRect.width || !characterRect.height) return;
+
+        // Субтитры привязаны к верхней границе персонажа, а не к потолку сцены.
+        const subtitleTop = characterRect.top - stageRect.top - box.offsetHeight - 12;
+        box.style.top = `${Math.max(6, subtitleTop / stageRect.height * 100)}%`;
+
+        // Звуковые дуги располагаются сбоку от рта, не пересекают лицо.
+        const mouthX = (characterRect.left + characterRect.width * 0.58 - stageRect.left) / stageRect.width * 100;
+        const mouthY = (characterRect.top + characterRect.height * 0.43 - stageRect.top) / stageRect.height * 100 - 3;
+        const wave = document.getElementById("subtitle-pointer-line");
+        const wave2 = document.getElementById("subtitle-pointer-wave2");
+        wave.setAttribute("d", `M ${mouthX + 2.2} ${mouthY - 1.8} Q ${mouthX + 5.2} ${mouthY} ${mouthX + 2.2} ${mouthY + 1.8}`);
+        wave2.setAttribute("d", `M ${mouthX + 4.5} ${mouthY - 3.2} Q ${mouthX + 9.5} ${mouthY} ${mouthX + 4.5} ${mouthY + 3.2}`);
+        document.getElementById("subtitle-pointer").style.display = "block";
+    }
+
+    function tick() {
+        const elapsed = Math.max(0, audioCtx.currentTime - startAt);
+
+        while (nextIndex < items.length && items[nextIndex].at <= elapsed) {
+            const item = items[nextIndex];
+
+            if (item.phraseIndex !== visiblePhrase) {
+                box.replaceChildren();
+                visiblePhrase = item.phraseIndex;
+            }
+
+            const span = document.createElement("span");
+            span.className = "subtitle-word";
+            span.textContent = item.word;
+            box.appendChild(span);
+            nextIndex++;
+        }
+
+        if (nextIndex < items.length) {
+            subtitleFrameId = requestAnimationFrame(tick);
+        } else {
+            subtitleFrameId = null;
+        }
+    }
+
+    subtitleFrameId = requestAnimationFrame(tick);
+}
+function createWindowEffects() {
+    const canvas = document.getElementById("window-fx");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return { fireworks() {} };
+
+    let width = 1;
+    let height = 1;
+    let flakes = [];
+    let sparks = [];
+
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, rect.width);
+        height = Math.max(1, rect.height);
+        canvas.width = Math.max(1, Math.round(width * dpr));
+        canvas.height = Math.max(1, Math.round(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        flakes = Array.from({ length: 24 }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: 0.7 + Math.random() * 1.35,
+            speed: 0.45 + Math.random() * 0.85,
+            drift: (Math.random() - 0.5) * 0.42,
+            phase: Math.random() * Math.PI * 2
+        }));
+    }
+
+    function fireworks() {
+        const colors = ["#ffe29a", "#ffffff", "#ff9ccf", "#9cecff"];
+        for (let burst = 0; burst < 3; burst++) {
+            const cx = width * (0.18 + Math.random() * 0.64);
+            const cy = height * (0.16 + Math.random() * 0.48);
+            const count = 24;
+            for (let i = 0; i < count; i++) {
+                const angle = Math.PI * 2 * i / count;
+                const speed = 0.7 + Math.random() * 1.15;
+                sparks.push({
+                    x: cx, y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 42 + Math.random() * 16,
+                    maxLife: 58,
+                    color: colors[burst % colors.length],
+                    radius: 1 + Math.random() * 1.15
+                });
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, width, height);
+        const t = performance.now() / 1000;
+
+        ctx.fillStyle = "#ffffff";
+        for (const flake of flakes) {
+            flake.y += flake.speed;
+            flake.x += flake.drift + Math.sin(t + flake.phase) * 0.12;
+            if (flake.y > height + 3) {
+                flake.y = -3;
+                flake.x = Math.random() * width;
+            }
+            if (flake.x < -3) flake.x = width + 3;
+            if (flake.x > width + 3) flake.x = -3;
+            ctx.globalAlpha = 0.58;
+            ctx.beginPath();
+            ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        sparks = sparks.filter(spark => spark.life > 0);
+        for (const spark of sparks) {
+            spark.x += spark.vx;
+            spark.y += spark.vy;
+            spark.vy += 0.018;
+            spark.vx *= 0.985;
+            spark.life -= 1;
+            ctx.globalAlpha = Math.max(0, spark.life / spark.maxLife);
+            ctx.fillStyle = spark.color;
+            ctx.beginPath();
+            ctx.arc(spark.x, spark.y, spark.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(draw);
+    }
+
+    window.addEventListener("resize", resize, { passive: true });
+    resize();
+    requestAnimationFrame(draw);
+    return { fireworks };
+}
+
+const windowEffects = createWindowEffects();
+let bugorActionTimer = null;
+const bugorActionClasses = [
+    "action-laugh", "action-angry_shake", "action-dance", "action-surprised"
+];
+
+function setBugorSpeaking(speaking) {
+    document.getElementById("char-bugor")?.classList.toggle("is-speaking", Boolean(speaking));
+}
+
+function playBugorAction(action, emotion) {
+    const bugor = document.getElementById("char-bugor");
+    if (!bugor) return;
+
+    clearTimeout(bugorActionTimer);
+    bugor.classList.remove(...bugorActionClasses);
+
+    const requested = ["laugh", "angry_shake", "dance", "surprised", "fireworks"].includes(action)
+        ? action
+        : "none";
+    const emotionAction = {
+        laugh: "laugh",
+        surprised: "surprised",
+        angry: "angry_shake"
+    };
+    let selected = requested === "none" ? (emotionAction[emotion] || "none") : requested;
+
+    if (selected === "fireworks") {
+        windowEffects.fireworks();
+        selected = "surprised";
+    }
+    if (selected === "none") return;
+
+    bugor.classList.add("action-" + selected);
+    const duration = {
+        laugh: 2200,
+        angry_shake: 1700,
+        dance: 3100,
+        surprised: 700
+    }[selected] || 1200;
+
+    bugorActionTimer = setTimeout(() => {
+        bugor.classList.remove("action-" + selected);
+        bugorActionTimer = null;
+    }, duration);
+}
+
+async function playNext() {
+    if (queue.length === 0) {
+        isPlaying = false;
+        setBugorSpeaking(false);
+        document.querySelectorAll('.character').forEach(c => c.classList.remove('active'));
+        return;
+    }
+
+    isPlaying = true;
+    const item = queue.shift();
+
+    try {
+        if (!audioCtx) initAudio();
+        if (!item.audio) await loadVoices();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        document.querySelectorAll('.character').forEach(c => c.classList.remove('active'));
+        const charEl = document.getElementById(`char-${item.character}`);
+        if (charEl) charEl.classList.add('active');
+
+        currentMouth = document.getElementById(`mouth-${item.character}`);
+        if (item.viewer_name && item.viewer_message) {
+            showViewerComment(item.viewer_name, item.viewer_message);
+        }
+
+        let buffer;
+
+        if (item.audio) {
+            const binary = atob(item.audio);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            buffer = await audioCtx.decodeAudioData(bytes.buffer);
+            console.log("Fish Audio: MP3 загружен");
+        } else {
+            const engine = voiceEngines[item.character] || voiceEngines.bugor;
+            const ttsStart = performance.now();
+            const pcm = await engine.speak(item.text);
+            console.log("Piper: " + ((performance.now() - ttsStart) / 1000).toFixed(2) + " сек.");
+            buffer = audioCtx.createBuffer(1, pcm.length, engine.sampleRate);
+            buffer.getChannelData(0).set(pcm);
+        }
+
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        const subtitleStartAt = audioCtx.currentTime + 0.03;
+        showWordSubtitles(item.text, buffer.duration, subtitleStartAt);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+
+        source.onended = () => {
+            if (subtitleFrameId !== null) {
+                cancelAnimationFrame(subtitleFrameId);
+                subtitleFrameId = null;
+            }
+            document.getElementById("subtitle-words").replaceChildren();
+            document.getElementById("subtitle-words").style.display = "none";
+            document.getElementById("subtitle-pointer").style.display = "none";
+            if (item.viewer_name && item.viewer_message) {
+                document.getElementById("viewer-comment").style.display = "none";
+            }
+            if (item.character === "bugor") {
+                setBugorSpeaking(false);
+                bugorMouthOpen = false;
+                updateBugorImage();
+            }
+            if (currentMouth) currentMouth.style.height = '10px';
+            currentMouth = null;
+            playNext();
+        };
+
+        source.start(subtitleStartAt);
+        console.log("Бугор: аудио запущено, длительность", buffer.duration.toFixed(2), "сек.");
+        if (item.character === "bugor") {
+            setBugorSpeaking(true);
+            playBugorAction(item.action, item.emotion);
+            bugorMouthOpen = true;
+            updateBugorImage();
+        }
+    } catch (e) {
+        console.error("Ошибка озвучки:", e);
+        if (item.character === "bugor") {
+            setBugorSpeaking(false);
+            bugorMouthOpen = false;
+            updateBugorImage();
+        }
+        console.error("Ошибка озвучки:", e);
+        if (item.viewer_name && item.viewer_message) {
+            document.getElementById("viewer-comment").style.display = "none";
+        }
+        currentMouth = null;
+        playNext();
+    }
+}
+
+const bugorStates = {
+    open_closed: "/assets/bugor_open_closed.png",
+    open_talking: "/assets/bugor_open_talking.png",
+    blink_closed: "/assets/bugor_blink_closed.png",
+    blink_talking: "/assets/bugor_blink_talking.png"
+};
+Object.values(bugorStates).forEach(src => {
+    const image = new Image();
+    image.src = src;
+});
+let bugorMouthOpen = false;
+let bugorEyesClosed = false;
+
+function updateBugorImage() {
+    const state = (bugorEyesClosed ? "blink_" : "open_") +
+                  (bugorMouthOpen ? "talking" : "closed");
+    document.getElementById("bugor-image").src = bugorStates[state];
+}
+
+function blinkBugor() {
+    bugorEyesClosed = true;
+    updateBugorImage();
+    setTimeout(() => {
+        bugorEyesClosed = false;
+        updateBugorImage();
+        setTimeout(blinkBugor, 2500 + Math.random() * 2500);
+    }, 140);
+}
+setTimeout(blinkBugor, 1800);
+
+let mouthLevel = 0;
+function animateMouth() {
+    requestAnimationFrame(animateMouth);
+    if (!analyser || !isPlaying) return;
+    analyser.getByteTimeDomainData(dataArray);
+    let sum = 0;
+    for (let i = 0; i < dataArray.length; i++) {
+        const v = (dataArray[i] - 128) / 128;
+        sum += v * v;
+    }
+    const rms = Math.sqrt(sum / dataArray.length);
+    mouthLevel = mouthLevel * 0.45 + rms * 0.55;
+    const waveLevel = Math.min(1, mouthLevel * 12);
+    const waveSvg = document.getElementById("subtitle-pointer");
+    waveSvg?.style.setProperty("--wave-opacity", (0.18 + waveLevel * 0.82).toFixed(3));
+    waveSvg?.style.setProperty("--wave-scale", (0.72 + waveLevel * 0.42).toFixed(3));
+    const mouthOpen = mouthLevel >= 0.025;
+    if (mouthOpen !== bugorMouthOpen) {
+        bugorMouthOpen = mouthOpen;
+        updateBugorImage();
+    }
+}
+
+
+
+</script>
+</body>
+</html>
