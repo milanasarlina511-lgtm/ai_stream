@@ -471,9 +471,21 @@ async def websocket_handler(r):
     return ws
 
 app = web.Application(client_max_size=10 * 1024 * 1024)
+async def start_youtube_chat(r):
+    event = r.app["youtube_start_event"]
+    if event.is_set():
+        return web.json_response({"ok": True, "message": "Поиск YouTube уже запущен."})
+    event.set()
+    print("YouTube: получена команда запуска поиска эфира.")
+    return web.json_response({"ok": True, "message": "Поиск активного эфира запущен."})
+
+
 async def start_worker(app):
+    app["youtube_start_event"] = asyncio.Event()
     app["worker_task"] = asyncio.create_task(dialogue_worker())
-    app["youtube_chat_task"] = asyncio.create_task(youtube_chat_worker(message_queue))
+    app["youtube_chat_task"] = asyncio.create_task(
+        youtube_chat_worker(message_queue, app["youtube_start_event"])
+    )
 
 async def cleanup_workers(app):
     tasks = [app.get("worker_task"), app.get("youtube_chat_task")]
@@ -491,6 +503,7 @@ app.router.add_get('/api/scene-layout', get_scene_layout)
 app.router.add_post('/api/scene-layout', save_scene_layout)
 app.router.add_post('/api/scene-assets', upload_scene_asset)
 app.router.add_delete('/api/scene-layout', delete_scene_layout)
+app.router.add_post('/api/youtube/start', start_youtube_chat)
 app.router.add_get('/ws', websocket_handler)
 
 if __name__ == '__main__':
