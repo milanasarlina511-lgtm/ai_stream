@@ -1,4 +1,5 @@
-import asyncio, base64, json, os, re, ssl, tempfile, uuid, aiohttp, time
+import asyncio, base64, json, os, re, ssl, tempfile, uuid, aiohttp, time, random
+from collections import deque
 from aiohttp import web
 from youtube_chat import youtube_chat_worker
 def log_dialogue(source, incoming="", response=""):
@@ -73,7 +74,37 @@ SYSTEM_PROMPT = """Ты — Бугор, ведущий шоу «Хата на с
 BUGOR_EMOTIONS = {"normal", "laugh", "surprised", "angry"}
 BUGOR_ACTIONS = {"none", "laugh", "surprised", "angry_shake", "dance", "fireworks"}
 
-message_queue = asyncio.Queue()
+class RandomChatBuffer:
+    def __init__(self, limit=20):
+        self.items = deque(maxlen=limit)
+        self.ready = asyncio.Event()
+
+    async def put(self, item):
+        self.items.append(item)
+        self.ready.set()
+
+    async def get(self):
+        while not self.items:
+            self.ready.clear()
+            await self.ready.wait()
+        index = random.randrange(len(self.items))
+        item = self.items[index]
+        del self.items[index]
+        if not self.items:
+            self.ready.clear()
+        return item
+
+    def qsize(self):
+        return len(self.items)
+
+    def empty(self):
+        return not self.items
+
+    def task_done(self):
+        pass
+
+
+message_queue = RandomChatBuffer(limit=20)
 director_pending = False
 speech_lock = asyncio.Lock()
 connected_clients = set()
@@ -223,7 +254,7 @@ async def dialogue_worker():
                 user_msg = str(queued).strip()[:1000]
         else:
             user_msg = ""
-        print("ИСТОЧНИК:", "АВТОДИРЕКТОР" if is_director else f"ЧАТ ({viewer_name})", "| очередь:", message_queue.qsize())
+        print("ИСТОЧНИК:", "АВТОДИРЕКТОР" if is_director else f"ЧАТ ({viewer_name})", "| в буфере:", message_queue.qsize())
 
         try:
             if not connected_clients:
