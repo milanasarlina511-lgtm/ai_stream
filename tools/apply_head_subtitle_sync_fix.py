@@ -240,7 +240,7 @@ cleanup_pattern = re.compile(
     r'document\.getElementById\("subtitle-words"\)\.style\.display = "none";\s*'
     r'document\.getElementById\("subtitle-pointer"\)\.style\.display = "none";'
 )
-source, cleanup_count = cleanup_pattern.subn("\n            hideWordSubtitles();", source, count=1)
+source, cleanup_count = cleanup_pattern.subn(lambda _match: "\n            hideWordSubtitles();", source, count=1)
 if cleanup_count != 1:
     raise SystemExit("Не найден старый блок мгновенного скрытия субтитров в onended. Резерв создан, файл не изменён.")
 
