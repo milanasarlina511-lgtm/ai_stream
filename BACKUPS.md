@@ -31,6 +31,16 @@
 Внутренний saved_at JSON: 2026-12-22T23:31:06.165Z. Это не время создания tar.
 
 ## Команда для будущих копий
+## Резерв перед режимом чистого вывода OBS
+Дата: 2026-12-23. Точное время создания файлов в этом журнале не фиксировалось.
+Папка: `backups/2026-12-23-before-obs-display-mode/`
+- `index.html` — исходная версия перед добавлением режима OBS; резервный commit `d49c8e6b2375eecc3cc92c8db2a32dd0b17c20b0`.
+
+Резерв перед обновлением документации:
+Папка: `backups/2026-12-23-before-obs-mode-docs/`
+- Сохранены AI_HANDOFF.md, PROJECT_STATE.md, BACKUPS.md и CHANGELOG_WORK.md до внесения записей о режиме OBS. Коммиты резервов: `df2dd24c6216321c1d7deaab11f0f1716a46e39d`, `8454987ce6b91937f6e471b445ee90fc4e3803c7`, `26348dcf8888e194e85d349384a4ee5b727853e0`, `dffe76b622e612e27d37269f07ab38693005f92c`.
+
+## Команда для будущих копий
 ```bash
 cd ~ && NAME="ai_stream_checkpoint_$(date +%Y%m%d_%H%M%S).tar.gz" && tar -czf "$NAME" ai_stream && sha256sum "$NAME" && stat -c 'Создан: %y | Размер: %s байт' "$NAME" && echo "РЕЗЕРВНАЯ КОПИЯ: $HOME/$NAME"
 ```
