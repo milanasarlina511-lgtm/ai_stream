@@ -268,6 +268,9 @@
     font:12px Arial,sans-serif;
 }
 #scene-editor.visible { display:flex; }
+#scene-editor.collapsed { width:auto; min-width:0; padding:5px; }
+#scene-editor.collapsed > :not(#scene-editor-collapse) { display:none !important; }
+#scene-editor-collapse { flex:0 0 auto; }
 #scene-editor select, #scene-editor button {
     min-height:34px; border:1px solid #596477; border-radius:8px;
     padding:5px 8px; background:#202633; color:#fff; font-size:12px;
@@ -290,6 +293,13 @@
     touch-action:none; display:block; z-index:2;
 }
 #editor-selection-handle { right:-10px; bottom:-10px; }
+#editor-delete-item {
+    position:absolute; right:-12px; top:-12px; width:30px; height:30px;
+    padding:0; border:2px solid #fff; border-radius:50%;
+    background:#c83245; color:#fff; font:bold 21px Arial; line-height:25px;
+    text-align:center; box-shadow:0 1px 7px #000b; cursor:pointer; z-index:5;
+    touch-action:manipulation;
+}
 #editor-selection-handle::after { content:"↘"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
 #editor-width-handle { right:-10px; top:calc(50% - 14px); }
 #editor-width-handle::after { content:"→"; display:block; color:#fff; font:bold 17px Arial; text-align:center; line-height:23px; }
@@ -346,6 +356,7 @@
         <div id="viewer-comment-text"></div>
     </div>
     <div id="scene-editor" aria-label="Редактор сцены">
+        <button id="scene-editor-collapse" type="button" class="tool" onclick="toggleSceneEditorPanel()">Свернуть ▴</button>
         <select id="scene-editor-target" aria-label="Выбрать предмет">
             <option value="room-window-view">Вид из окна</option>
             <option value="room-window-frame">Оконная рама</option>
@@ -378,6 +389,8 @@
         <div id="editor-left-handle" class="editor-handle" data-mode="width" data-direction="-1"></div>
         <div id="editor-top-handle" class="editor-handle" data-mode="height" data-direction="-1"></div>
         <div id="editor-rotate-handle" class="editor-handle" data-mode="rotate" aria-label="Повернуть предмет"></div>
+        <button id="editor-delete-item" type="button" aria-label="Удалить выбранный PNG"
+            onpointerdown="event.stopPropagation()" onclick="deleteSelectedSceneItem(event)">×</button>
     </div>
 </div>
 
@@ -407,6 +420,36 @@
     let sceneEffects = {};
     const validSceneEffects = new Set(["none","glow","pulse","flicker","warm"]);
     const customSceneItems = {};
+    let sceneEditorPanelCollapsed = false;
+
+    function toggleSceneEditorPanel() {
+        sceneEditorPanelCollapsed = !sceneEditorPanelCollapsed;
+        const panel = document.getElementById("scene-editor");
+        const button = document.getElementById("scene-editor-collapse");
+        panel.classList.toggle("collapsed", sceneEditorPanelCollapsed);
+        button.textContent = sceneEditorPanelCollapsed ? "⚙ Настройки ▾" : "Свернуть ▴";
+    }
+
+    function deleteSelectedSceneItem(event) {
+        event?.stopPropagation();
+        const el = selectedSceneElement;
+        if (!el || !el.classList.contains("custom-scene-item")) return;
+        const id = el.id;
+        const option = document.querySelector('#scene-editor-target option[value="' + id + '"]');
+        if (option) option.remove();
+        el.remove();
+        delete customSceneItems[id];
+        delete sceneEffects[id];
+        selectedSceneElement = null;
+        document.getElementById("editor-selection").classList.remove("visible");
+        const target = document.getElementById("scene-editor-target");
+        if (target.options.length) {
+            target.value = target.options[0].value;
+            selectSceneElement(target.value);
+        }
+        document.getElementById("scene-editor-hint").textContent =
+            "Предмет удалён со сцены. Нажми «Сохранить проект», чтобы закрепить изменение.";
+    }
 
     function applySceneEffect(id,effect) {
         const el=document.getElementById(id);
@@ -648,6 +691,8 @@
         overlay.style.left=left+"%"; overlay.style.top=top+"%";
         overlay.style.width=width+"%"; overlay.style.height=height+"%";
         overlay.classList.add("visible");
+        document.getElementById("editor-delete-item").style.display =
+            el.classList.contains("custom-scene-item") ? "block" : "none";
         updateSceneEffectControl();
     }
 
@@ -825,7 +870,23 @@
         document.getElementById("stage").addEventListener("pointerdown",event=>{
             if (!sceneEditorActive) return;
             if (event.target.closest("#scene-editor") || event.target.closest("#editor-selection")) return;
-            if (editableSceneIds.includes(event.target.id)) return;
+            const candidates=[...editableSceneIds,...Object.keys(customSceneItems)]
+                .map(id=>document.getElementById(id))
+                .filter(el=>{
+                    if(!el || getComputedStyle(el).display==="none") return false;
+                    const r=el.getBoundingClientRect();
+                    return event.clientX>=r.left && event.clientX<=r.right &&
+                           event.clientY>=r.top && event.clientY<=r.bottom;
+                })
+                .sort((a,b)=>(Number(getComputedStyle(b).zIndex)||0)-(Number(getComputedStyle(a).zIndex)||0));
+            const hit=candidates[0];
+            if(hit) {
+                if(selectedSceneElement!==hit) {
+                    document.getElementById("scene-editor-target").value=hit.id;
+                    selectSceneElement(hit.id);
+                }
+                return;
+            }
             hideEditorSelection();
         });
         window.addEventListener("resize",()=>{if(sceneEditorActive&&selectedSceneElement)updateEditorOverlay();},{passive:true});
