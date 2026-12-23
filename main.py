@@ -539,14 +539,14 @@ async def sync_scene_to_github(r):
         labels = {"room-window-view": "Вид из окна", "room-window-frame": "Оконная рама", "room-chair": "Кресло", "char-bugor": "Бугор", "room-table": "Стол"}
         effect_labels = {"glow": "Красное свечение", "pulse": "Плавная пульсация", "flicker": "Лёгкое мерцание", "warm": "Тёплый оттенок"}
         def cell(value):
-            return str(value).replace("|", "\\|").replace("\\n", " ").strip()
+            return str(value).replace("|", "\\|").replace("\n", " ").strip()
 
         asset_paths = []
         for item_id, item in sorted(custom_items.items()):
             if not isinstance(item, dict):
                 continue
             filename = item.get("filename", "")
-            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\\.png", filename):
+            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\.png", filename):
                 raise ValueError(f"Недопустимое имя файла у объекта {item_id}")
             asset_path = os.path.join(root, "assets", filename)
             if not os.path.isfile(asset_path):
@@ -592,7 +592,7 @@ async def sync_scene_to_github(r):
         manifest_path = os.path.join(root, "SCENE_STATE.md")
         temp_path = manifest_path + ".tmp"
         with open(temp_path, "w", encoding="utf-8") as f:
-            f.write("\\n".join(lines))
+            f.write("\n".join(lines))
         os.replace(temp_path, manifest_path)
 
         expected_paths = sorted(set(["scene_layout.json", "SCENE_STATE.md", *asset_paths]))
@@ -604,9 +604,9 @@ async def sync_scene_to_github(r):
         if staged_names.returncode != 0:
             return web.json_response({"ok": False, "error": "Не удалось проверить список файлов для отправки. Резервная копия сохранена."}, status=500)
         actual_paths = sorted(staged_names.stdout.splitlines())
-        if actual_paths != expected_paths:
-            return web.json_response({"ok": False, "error": "Состав подготовленных файлов отличается от ожидаемого. Коммит и отправка отменены; ничего не сброшено. Проверь git status в Termux."}, status=409)
-
+        allowed_paths = set(expected_paths)
+        if any(path not in allowed_paths for path in actual_paths):
+            return web.json_response({"ok": False, "error": "Git подготовил посторонний файл. Коммит и отправка отменены; ничего не сброшено. Проверь git status в Termux."}, status=409)
         staged = git(["diff", "--cached", "--quiet"])
         if staged.returncode == 1:
             saved_at = str(layout.get("saved_at") or time.strftime("%Y-%m-%d %H:%M:%S"))
