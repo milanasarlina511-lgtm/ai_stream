@@ -155,22 +155,28 @@ async def read_live_chat(session, queue, live_chat_id):
         interval_ms = max(1000, int(data.get("pollingIntervalMillis", interval_ms)))
 
 
-async def youtube_chat_worker(queue):
-    print("YouTube: автоматический поиск активного эфира запущен.")
+async def youtube_chat_worker(queue, start_event):
+    print("YouTube: ожидание команды запуска. Для старта выполните: python youtube_start.py")
     async with aiohttp.ClientSession(timeout=REQUEST_TIMEOUT) as session:
         while True:
+            await start_event.wait()
             try:
-                live_chat_id = await find_active_chat(session)
-                if not live_chat_id:
-                    await asyncio.sleep(BROADCAST_CHECK_SECONDS)
-                    continue
+                while start_event.is_set():
+                    live_chat_id = await find_active_chat(session)
+                    if not live_chat_id:
+                        print("YouTube: активного эфира пока нет, повторная проверка через 60 секунд.")
+                        await asyncio.sleep(BROADCAST_CHECK_SECONDS)
+                        continue
 
-                print("YouTube: найден активный эфир, подключаю чат.")
-                await read_live_chat(session, queue, live_chat_id)
+                    print("YouTube: найден активный эфир, подключаю чат.")
+                    await read_live_chat(session, queue, live_chat_id)
+                    print("YouTube: поиск остановлен. Для следующего эфира запустите python youtube_start.py.")
+                    start_event.clear()
 
             except YouTubeAPIError as error:
                 if error.reason in ("liveChatEnded", "liveChatDisabled", "liveChatNotFound"):
-                    print(f"YouTube: чат завершён или недоступен ({error.reason}).")
+                    print(f"YouTube: чат завершён или недоступен ({error.reason}). Ожидаю новую команду запуска.")
+                    start_event.clear()
                 else:
                     print(f"YouTube API: HTTP {error.status}, {error.reason}: {error}")
                     await asyncio.sleep(30)
@@ -182,5 +188,3 @@ async def youtube_chat_worker(queue):
             except Exception as error:
                 print(f"YouTube: ошибка слушателя: {error}")
                 await asyncio.sleep(30)
-
-            await asyncio.sleep(BROADCAST_CHECK_SECONDS)
