@@ -553,7 +553,7 @@ async def sync_scene_to_github(r):
             if not isinstance(item, dict):
                 continue
             filename = item.get("filename", "")
-            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\\.png", filename):
+            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\.png", filename):
                 raise ValueError(f"Недопустимое имя файла у объекта {item_id}")
             asset_path = os.path.join(root, "assets", filename)
             if not os.path.isfile(asset_path):
