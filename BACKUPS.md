@@ -59,3 +59,14 @@ cd ~ && NAME="ai_stream_checkpoint_$(date +%Y%m%d_%H%M%S).tar.gz" && tar -czf "$
 - CHANGELOG_WORK.md — `3e32573194a23730245cb4aa195dd09dd1ff01c1`
 
 Исправление: `main.py`, коммит `5bbcdbc658eccd11cf097ac9e133904b3d012ad8`. Локальный архив пользователя перед этим был только для `scene_layout.json`, поэтому он не заменяет GitHub-резерв `main.py`.
+
+
+## Резерв перед добавлением синхронизации сцены с GitHub
+Дата: 2026-12-23.
+Папка: backups/2026-12-23-before-scene-github-sync-v1/
+- main.py — 0ccc946487ee2ddcb6e960842c4873906e79a9a5
+- index.html — a7056e7e82c727c32ce0ad7c8e971ada1c588d2e
+- AI_HANDOFF.md — ddf5b68066698a985102d9de447cfbe4f3443706
+- PROJECT_STATE.md — 7378c6855bf17b16fd00aed6cb3900fb98f216e1
+- BACKUPS.md — e41aa15429a5a513df39ecb02d5b0fceba3ca235
+- CHANGELOG_WORK.md — df1528eaeedca0a8fae32f1b483fd03ab776e1f5
