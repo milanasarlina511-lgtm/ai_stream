@@ -88,3 +88,15 @@ cd ~ && NAME="ai_stream_checkpoint_$(date +%Y%m%d_%H%M%S).tar.gz" && tar -czf "$
 - Обработчик перед staging создаёт архив вне репозитория в `~/.ai_stream_scene_sync_backups/scene_sync_<timestamp>.tar.gz`.
 - Архив включает `scene_layout.json`, существующий `SCENE_STATE.md` (если он был) и пользовательские PNG из `custom_items`.
 - Точное имя созданного архива, время с часовым поясом, размер и SHA-256 в сообщении интерфейса не отображались и пока не проверены. Не подставлять предполагаемые значения; при необходимости получить их командой `ls -lh ~/.ai_stream_scene_sync_backups/` и `sha256sum` по конкретному архиву.
+
+
+## Резерв перед локальным применением GigaChat JSON recovery
+Дата: 2026-12-23; время из имени архива `20261223_162356` (локальное время Termux, часовой пояс отдельно не зафиксирован).
+- Архив: `~/ai_stream_before_gigachat_json_recovery_20261223_162356.tar.gz`
+- Содержимое: `main.py` перед локальным применением recovery-патча.
+- Размер: 12585 байт.
+- SHA-256: `3ee2e18c8c0d024522a67fe4875f1a714989f462c515dfa1721323dbab8dff2f`.
+- Ветка: `upload/scene-assets`.
+- HEAD до правки: `8d7e8bf077e8d9b39b6e7a62236fafd9e93a19e9`.
+- Скрипт патча из GitHub: `tools/apply_gigachat_json_recovery_fix.py`, commit `e3eff2d5953a406696d306b564dfddc4c879c90f`.
+- Пользователь подтвердил успешное применение и последующий запуск сервера; восстановление ответов проверено логами.
