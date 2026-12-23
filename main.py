@@ -1,5 +1,6 @@
 import asyncio, base64, json, os, re, ssl, tempfile, uuid, aiohttp, time
 from aiohttp import web
+from youtube_chat import youtube_chat_worker
 def log_dialogue(source, incoming="", response=""):
     entry = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "source": source, "incoming": incoming, "response": response}
     with open("dialogue_log.jsonl", "a", encoding="utf-8") as f:
@@ -472,7 +473,17 @@ async def websocket_handler(r):
 app = web.Application(client_max_size=10 * 1024 * 1024)
 async def start_worker(app):
     app["worker_task"] = asyncio.create_task(dialogue_worker())
+    app["youtube_chat_task"] = asyncio.create_task(youtube_chat_worker(message_queue))
+
+async def cleanup_workers(app):
+    tasks = [app.get("worker_task"), app.get("youtube_chat_task")]
+    for task in tasks:
+        if task:
+            task.cancel()
+    await asyncio.gather(*(task for task in tasks if task), return_exceptions=True)
+
 app.on_startup.append(start_worker)
+app.on_cleanup.append(cleanup_workers)
 app.router.add_static('/piper/', 'piper_test/', show_index=False)
 app.router.add_static('/assets/', 'assets/', show_index=False)
 app.router.add_get('/', get_index)
