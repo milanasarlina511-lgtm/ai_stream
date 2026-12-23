@@ -472,7 +472,6 @@ async def websocket_handler(r):
 app = web.Application(client_max_size=10 * 1024 * 1024)
 async def start_worker(app):
     app["worker_task"] = asyncio.create_task(dialogue_worker())
-    app["director_task"] = asyncio.create_task(director_worker())
 app.on_startup.append(start_worker)
 app.router.add_static('/piper/', 'piper_test/', show_index=False)
 app.router.add_static('/assets/', 'assets/', show_index=False)
