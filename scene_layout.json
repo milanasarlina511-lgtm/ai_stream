@@ -1,37 +1,62 @@
 {
-  "version": 2,
+  "version": 3,
   "aspect": "9:16",
-  "saved_at": "2026-12-22T23:16:22.385Z",
+  "saved_at": "2026-12-23T08:40:18.870Z",
   "elements": {
     "room-window-view": {
-      "left": 20.697,
-      "top": 19.8,
-      "width": 70.498,
-      "height": 40.498
+      "left": 20.66,
+      "top": 19.756,
+      "width": 70.486,
+      "height": 40.533,
+      "rotation": 0.0,
+      "zIndex": 1
     },
     "room-window-frame": {
-      "left": 17.998,
-      "top": 16.499,
-      "width": 74.999,
-      "height": 45.299
+      "left": 17.986,
+      "top": 16.463,
+      "width": 75.104,
+      "height": 45.302,
+      "rotation": 0.0,
+      "zIndex": 3
     },
     "room-chair": {
-      "left": 9.031,
-      "top": 25.658,
-      "width": 81.356,
-      "height": 70.82
+      "left": 8.993,
+      "top": 25.66,
+      "width": 81.424,
+      "height": 70.848,
+      "rotation": 0.0,
+      "zIndex": 4
     },
     "char-bugor": {
-      "left": 17.474,
-      "top": 31.119,
-      "width": 64.113,
-      "height": 38.237
+      "left": 17.986,
+      "top": 30.655,
+      "width": 64.167,
+      "height": 38.262,
+      "rotation": 0.0,
+      "zIndex": 5
     },
     "room-table": {
-      "left": -16.513,
-      "top": -60.387,
-      "width": 137.496,
-      "height": 184.745
+      "left": -16.528,
+      "top": -60.289,
+      "width": 137.569,
+      "height": 184.726,
+      "rotation": 0.0,
+      "zIndex": 6
     }
+  },
+  "custom_items": {
+    "custom_cd7f34eb-864c-4731-b2f5-852cd3289395": {
+      "filename": "custom_cd7f34eb-864c-4731-b2f5-852cd3289395.png",
+      "name": "1000009060",
+      "left": 68.299,
+      "top": -25.546,
+      "width": 33.785,
+      "height": 55.974,
+      "rotation": 0.0,
+      "zIndex": 10
+    }
+  },
+  "effects": {
+    "custom_cd7f34eb-864c-4731-b2f5-852cd3289395": "pulse"
   }
 }
