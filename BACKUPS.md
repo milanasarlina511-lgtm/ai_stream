@@ -45,3 +45,17 @@
 cd ~ && NAME="ai_stream_checkpoint_$(date +%Y%m%d_%H%M%S).tar.gz" && tar -czf "$NAME" ai_stream && sha256sum "$NAME" && stat -c 'Создан: %y | Размер: %s байт' "$NAME" && echo "РЕЗЕРВНАЯ КОПИЯ: $HOME/$NAME"
 ```
 Сохранять вывод этой команды в реестр. Не заявлять точное время старых архивов, пока оно не проверено.
+
+## Резерв перед исправлением сохранения эффектов сцены
+Дата: 2026-12-23. Точное время создания GitHub-копий не фиксировалось.
+Папка: `backups/2026-12-23-before-effect-save-fix/`
+- `main.py` — исходная версия перед исправлением сохранения поля effects; резервный commit: `0d2b7f22c43075e3849b8538653a92f1ddc91d61`.
+
+Перед обновлением документации создана копия четырёх документов:
+`backups/2026-12-23-before-effect-save-docs/`
+- AI_HANDOFF.md — `7a7770670d256f63943134f5700297adb4f9a0d3`
+- PROJECT_STATE.md — `a883eddae8953544c5851ff095df973975bf0d91`
+- BACKUPS.md — `7e352ff41c9f820a79304b55cf7487ca7f34c78b`
+- CHANGELOG_WORK.md — `3e32573194a23730245cb4aa195dd09dd1ff01c1`
+
+Исправление: `main.py`, коммит `5bbcdbc658eccd11cf097ac9e133904b3d012ad8`. Локальный архив пользователя перед этим был только для `scene_layout.json`, поэтому он не заменяет GitHub-резерв `main.py`.
