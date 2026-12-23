@@ -70,3 +70,14 @@ cd ~ && NAME="ai_stream_checkpoint_$(date +%Y%m%d_%H%M%S).tar.gz" && tar -czf "$
 - PROJECT_STATE.md — 7378c6855bf17b16fd00aed6cb3900fb98f216e1
 - BACKUPS.md — e41aa15429a5a513df39ecb02d5b0fceba3ca235
 - CHANGELOG_WORK.md — df1528eaeedca0a8fae32f1b483fd03ab776e1f5
+
+## Резерв перед усилением защиты синхронизации сцены
+Дата: 2026-12-23. Созданы копии до изменения обработчика и памяток.
+Папка: `backups/2026-12-23-before-scene-sync-guard/`
+- `main.py` — исходная версия перед усилением обработчика; резервный commit `f2198da49d9fce9a50eb6910c34285024ac8fe6a`.
+- `AI_HANDOFF.md` — `4901b21d275894ff3e632c074f5eebd480993de3`.
+- `PROJECT_STATE.md` — `9a31627ebc83419bacb45afa2ea87316d77591b5`.
+- `BACKUPS.md` — `5cbfc45b2ccb7be85c9b5db57c22b2c3c79d6603`.
+- `CHANGELOG_WORK.md` — `9c5e8f596e6fda4646923eda6bb3f79a851a1326`.
+
+Обработчик `sync_scene_to_github()` усилен: до изменения карточки и staging создаётся архив вне репозитория `~/.ai_stream_scene_sync_backups/scene_sync_<timestamp>.tar.gz`, содержащий `scene_layout.json`, существующий `SCENE_STATE.md` и PNG, перечисленные в `custom_items`. Операция останавливается при уже staged-изменениях, конфликтах Git или расхождении GitHub вперёд. В staging добавляются только явно разрешённые файлы сцены; посторонние незакоммиченные файлы не добавляются, не удаляются и не сбрасываются. При ошибке push локальный коммит и резерв остаются на месте.
