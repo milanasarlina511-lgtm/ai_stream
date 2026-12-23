@@ -1,4 +1,4 @@
-import asyncio, base64, json, os, re, ssl, tempfile, uuid, aiohttp, time, random, subprocess
+import asyncio, base64, json, os, re, ssl, tempfile, uuid, aiohttp, time, random, subprocess, tarfile
 from collections import deque
 from aiohttp import web
 from youtube_chat import youtube_chat_worker
@@ -523,16 +523,47 @@ async def sync_scene_to_github(r):
             if messages.returncode != 0 or changed.returncode != 0 or not allowed or any(not line.startswith("Sync scene snapshot:") for line in messages.stdout.splitlines()):
                 return web.json_response({"ok": False, "error": "В локальной ветке есть другие неопубликованные коммиты. Сначала синхронизируй их отдельно."}, status=409)
 
+        # Никогда не смешиваем уже подготовленные пользователем изменения с автосинхронизацией.
         staged_before = git(["diff", "--cached", "--quiet"])
         if staged_before.returncode == 1:
-            return web.json_response({"ok": False, "error": "В Git уже подготовлены другие изменения. Не буду смешивать их с сохранением сцены."}, status=409)
+            return web.json_response({"ok": False, "error": "В Git уже подготовлены другие изменения. Синхронизация остановлена; ничего не добавлено и не сброшено."}, status=409)
         if staged_before.returncode != 0:
             return web.json_response({"ok": False, "error": "Не удалось проверить подготовленные изменения Git."}, status=500)
+
+        conflicts = git(["diff", "--name-only", "--diff-filter=U"])
+        if conflicts.returncode != 0:
+            return web.json_response({"ok": False, "error": "Не удалось проверить конфликты Git."}, status=500)
+        if conflicts.stdout.strip():
+            return web.json_response({"ok": False, "error": "В рабочей папке есть неразрешённые конфликты Git. Синхронизация остановлена."}, status=409)
 
         labels = {"room-window-view": "Вид из окна", "room-window-frame": "Оконная рама", "room-chair": "Кресло", "char-bugor": "Бугор", "room-table": "Стол"}
         effect_labels = {"glow": "Красное свечение", "pulse": "Плавная пульсация", "flicker": "Лёгкое мерцание", "warm": "Тёплый оттенок"}
         def cell(value):
-            return str(value).replace("|", "\\|").replace("\n", " ").strip()
+            return str(value).replace("|", "\\|").replace("\\n", " ").strip()
+
+        asset_paths = []
+        for item_id, item in sorted(custom_items.items()):
+            if not isinstance(item, dict):
+                continue
+            filename = item.get("filename", "")
+            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\\.png", filename):
+                raise ValueError(f"Недопустимое имя файла у объекта {item_id}")
+            asset_path = os.path.join(root, "assets", filename)
+            if not os.path.isfile(asset_path):
+                raise ValueError(f"Не найден PNG для объекта {item_id}: {filename}")
+            asset_paths.append(f"assets/{filename}")
+
+        # Снимок точных файлов сцены сохраняется ВНЕ репозитория, до генерации карточки и git add.
+        backup_dir = os.path.join(os.path.expanduser("~"), ".ai_stream_scene_sync_backups")
+        os.makedirs(backup_dir, exist_ok=True)
+        backup_stamp = time.strftime("%Y%m%d_%H%M%S") + f"_{time.time_ns() % 1000000000:09d}"
+        backup_path = os.path.join(backup_dir, f"scene_sync_{backup_stamp}.tar.gz")
+        backup_files = [SCENE_LAYOUT_PATH, "SCENE_STATE.md", *asset_paths]
+        with tarfile.open(backup_path, "x:gz") as archive:
+            for rel_path in backup_files:
+                full_path = os.path.join(root, rel_path)
+                if os.path.isfile(full_path):
+                    archive.add(full_path, arcname=rel_path, recursive=False)
 
         lines = [
             "# Текущее состояние сцены", "",
@@ -548,17 +579,10 @@ async def sync_scene_to_github(r):
             geometry = ", ".join(f"{key}={item.get(key, '?')}%" for key in ("left", "top", "width", "height"))
             lines.append(f"| {cell(item_id)} | {cell(labels.get(item_id, item_id))} | встроенный ассет | {cell(geometry)} | {item.get('rotation', 0)}° | {item.get('zIndex', 1)} | {cell(effect_labels.get(effects.get(item_id), 'нет'))} |")
 
-        asset_paths = []
         for item_id, item in sorted(custom_items.items()):
             if not isinstance(item, dict):
                 continue
             filename = item.get("filename", "")
-            if not isinstance(filename, str) or not re.fullmatch(r"custom_[a-f0-9-]+\.png", filename):
-                raise ValueError(f"Недопустимое имя файла у объекта {item_id}")
-            asset_path = os.path.join(root, "assets", filename)
-            if not os.path.isfile(asset_path):
-                raise ValueError(f"Не найден PNG для объекта {item_id}: {filename}")
-            asset_paths.append(f"assets/{filename}")
             geometry = ", ".join(f"{key}={item.get(key, '?')}%" for key in ("left", "top", "width", "height"))
             lines.append(f"| {cell(item_id)} | {cell(item.get('name', 'Добавленный PNG'))} | assets/{cell(filename)} | {cell(geometry)} | {item.get('rotation', 0)}° | {item.get('zIndex', 10)} | {cell(effect_labels.get(effects.get(item_id), 'нет'))} |")
         if not elements and not custom_items:
@@ -568,35 +592,36 @@ async def sync_scene_to_github(r):
         manifest_path = os.path.join(root, "SCENE_STATE.md")
         temp_path = manifest_path + ".tmp"
         with open(temp_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines))
+            f.write("\\n".join(lines))
         os.replace(temp_path, manifest_path)
 
-        added = git(["add", "--", "scene_layout.json", "SCENE_STATE.md", *asset_paths])
+        expected_paths = sorted(set(["scene_layout.json", "SCENE_STATE.md", *asset_paths]))
+        added = git(["add", "--", *expected_paths])
         if added.returncode != 0:
-            return web.json_response({"ok": False, "error": "Git не смог подготовить файлы сцены."}, status=500)
+            return web.json_response({"ok": False, "error": "Git не смог подготовить файлы сцены. Резервная копия сохранена; рабочие файлы не удалены."}, status=500)
+
         staged_names = git(["diff", "--cached", "--name-only"])
         if staged_names.returncode != 0:
-            return web.json_response({"ok": False, "error": "Не удалось проверить список файлов для отправки."}, status=500)
-        for path in staged_names.stdout.splitlines():
-            if not (path in {"scene_layout.json", "SCENE_STATE.md"} or (path.startswith("assets/custom_") and path.endswith(".png"))):
-                git(["reset", "--", path])
-                return web.json_response({"ok": False, "error": f"Защита остановила отправку постороннего файла: {path}"}, status=409)
+            return web.json_response({"ok": False, "error": "Не удалось проверить список файлов для отправки. Резервная копия сохранена."}, status=500)
+        actual_paths = sorted(staged_names.stdout.splitlines())
+        if actual_paths != expected_paths:
+            return web.json_response({"ok": False, "error": "Состав подготовленных файлов отличается от ожидаемого. Коммит и отправка отменены; ничего не сброшено. Проверь git status в Termux."}, status=409)
 
         staged = git(["diff", "--cached", "--quiet"])
         if staged.returncode == 1:
             saved_at = str(layout.get("saved_at") or time.strftime("%Y-%m-%d %H:%M:%S"))
             committed = git(["commit", "-m", f"Sync scene snapshot: {saved_at}"])
             if committed.returncode != 0:
-                return web.json_response({"ok": False, "error": "Git не смог создать коммит. Проверь имя и email Git в Termux."}, status=500)
+                return web.json_response({"ok": False, "error": "Git не смог создать коммит. Резервная копия сохранена; подготовленные файлы оставлены для проверки."}, status=500)
         elif staged.returncode != 0:
-            return web.json_response({"ok": False, "error": "Не удалось проверить изменения перед коммитом."}, status=500)
+            return web.json_response({"ok": False, "error": "Не удалось проверить изменения перед коммитом. Резервная копия сохранена."}, status=500)
 
         pushed = git(["push", "origin", branch_name], timeout=90)
         if pushed.returncode != 0:
-            return web.json_response({"ok": False, "error": "Коммит сцены создан локально, но GitHub не принял отправку. Проверь интернет и авторизацию Git в Termux, затем повтори синхронизацию."}, status=502)
+            return web.json_response({"ok": False, "error": "Коммит сцены создан локально, но GitHub не принял отправку. Резервная копия сохранена; локальный коммит не удалён. Проверь интернет и авторизацию Git в Termux."}, status=502)
         head = git(["rev-parse", "--short", "HEAD"])
-        return web.json_response({"ok": True, "branch": branch_name, "commit": head.stdout.strip() if head.returncode == 0 else "", "assets": len(asset_paths), "message": "Сцена, эффекты и связанные PNG синхронизированы с GitHub."})
-    except (OSError, ValueError, json.JSONDecodeError, subprocess.TimeoutExpired) as e:
+        return web.json_response({"ok": True, "branch": branch_name, "commit": head.stdout.strip() if head.returncode == 0 else "", "assets": len(asset_paths), "backup": backup_path, "message": "Сцена, эффекты и связанные PNG синхронизированы с GitHub."})
+    except (OSError, ValueError, json.JSONDecodeError, subprocess.TimeoutExpired, tarfile.TarError) as e:
         return web.json_response({"ok": False, "error": str(e)}, status=400)
 
 
