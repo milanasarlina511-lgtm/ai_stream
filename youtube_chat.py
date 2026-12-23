@@ -151,7 +151,7 @@ async def read_live_chat(session, queue, live_chat_id):
                 })
                 print(f"YouTube чат: {author}: {message[:160]}")
 
-        page_token = data.get("nextPageToken", page_token)
+        page_token = data.get("nextPageToken")
         interval_ms = max(1000, int(data.get("pollingIntervalMillis", interval_ms)))
 
 
