@@ -47,11 +47,11 @@ source = source.replace(import_anchor, import_anchor + "\nfrom bugor_personality
 source = source.replace(worker_anchor, worker_replacement, 1)
 source = source.replace(history_anchor, history_replacement, 1)
 
+compile(source, str(main_path), "exec")
+
 backup = root / f"main.py.before_bugor_personality_{time.strftime('%Y%m%d_%H%M%S')}.bak"
 shutil.copy2(main_path, backup)
 main_path.write_text(source, encoding="utf-8")
-
-compile(source, str(main_path), "exec")
 print("ГОТОВО: подключена система характера Бугра.")
 print(f"Резерв main.py: {backup}")
 print("Создаётся bugor_personality.json автоматически после первых сообщений.")
