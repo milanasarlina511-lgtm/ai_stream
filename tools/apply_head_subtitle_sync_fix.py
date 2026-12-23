@@ -230,7 +230,7 @@ function_pattern = re.compile(
     r'let subtitleFrameId\s*=\s*null\s*;\s*function showWordSubtitles\(.*?(?=\nfunction createWindowEffects\(\))',
     re.S
 )
-source, function_count = function_pattern.subn(new_function, source, count=1)
+source, function_count = function_pattern.subn(lambda _match: new_function, source, count=1)
 if function_count != 1:
     raise SystemExit("Не удалось безопасно заменить функцию субтитров. Резерв создан, файл не изменён.")
 
