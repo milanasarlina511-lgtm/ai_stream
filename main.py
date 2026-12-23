@@ -383,6 +383,7 @@ async def get_index(r):
 SCENE_LAYOUT_PATH = "scene_layout.json"
 SCENE_LAYOUT_PENDING_PATH = "scene_layout_pending.json"
 SCENE_LAYOUT_IDS = {"room-window-view", "room-window-frame", "room-chair", "char-bugor", "room-table"}
+SCENE_LAYOUT_EFFECTS = {"glow", "pulse", "flicker", "warm"}
 
 async def get_scene_layout(r):
     try:
@@ -399,7 +400,7 @@ async def save_scene_layout(r):
         custom_items = data.get("custom_items", {}) if isinstance(data, dict) else {}
         if not isinstance(elements, dict) or not isinstance(custom_items, dict):
             raise ValueError("elements and custom_items must be objects")
-        clean = {"version": 3, "aspect": "9:16", "saved_at": data.get("saved_at"), "elements": {}, "custom_items": {}}
+        clean = {"version": 3, "aspect": "9:16", "saved_at": data.get("saved_at"), "elements": {}, "custom_items": {}, "effects": {}}
         for element_id, item in elements.items():
             if element_id not in SCENE_LAYOUT_IDS or not isinstance(item, dict):
                 continue
@@ -431,6 +432,20 @@ async def save_scene_layout(r):
             values["rotation"] = float(item.get("rotation", 0)) % 360
             values["zIndex"] = max(1, min(100, int(item.get("zIndex", 10))))
             clean["custom_items"][item_id] = values
+        effects = data.get("effects", {})
+        if not isinstance(effects, dict):
+            raise ValueError("effects must be an object")
+        for item_id, effect in effects.items():
+            valid_id = (
+                item_id in (SCENE_LAYOUT_IDS - {"char-bugor"})
+                or (
+                    isinstance(item_id, str)
+                    and re.fullmatch(r"custom_[a-f0-9-]+", item_id)
+                    and item_id in clean["custom_items"]
+                )
+            )
+            if valid_id and effect in SCENE_LAYOUT_EFFECTS:
+                clean["effects"][item_id] = effect
         if not clean["elements"] and not clean["custom_items"]:
             raise ValueError("No valid scene elements supplied")
         payload = json.dumps(clean, ensure_ascii=False, indent=2)
