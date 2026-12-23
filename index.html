@@ -306,6 +306,14 @@
 #editor-rotate-handle::after { content:"↻"; display:block; color:#fff; font:bold 20px Arial; text-align:center; line-height:25px; }
 #scene-layout-export { display:none; flex:1 0 100%; width:100%; min-height:66px; padding:7px; border:1px solid #586477; border-radius:8px; background:#10151e; color:#d7e8f4; font:10px monospace; }
 #scene-layout-export.visible { display:block; }
+#scene-effect-select { flex:1 1 145px; min-width:0; }
+.scene-effect-glow { filter:drop-shadow(0 0 7px rgba(255,55,55,.82)); }
+.scene-effect-warm { filter:sepia(.32) saturate(1.12); }
+.scene-effect-pulse { animation:sceneEffectPulse 2.8s ease-in-out infinite; will-change:opacity; }
+.scene-effect-flicker { animation:sceneEffectFlicker 5.2s linear infinite; will-change:opacity; }
+@keyframes sceneEffectPulse { 0%,100% { opacity:1; } 50% { opacity:.68; } }
+@keyframes sceneEffectFlicker { 0%,18%,22%,55%,58%,100% { opacity:1; } 20%,56% { opacity:.58; } }
+@media (prefers-reduced-motion: reduce) { .scene-effect-pulse, .scene-effect-flicker { animation:none; will-change:auto; } }
 #scene-edit-toggle-wrap { display:contents; }
 @media (max-width:380px) {
     #scene-editor { gap:4px; padding:5px; }
@@ -344,6 +352,13 @@
             <option value="room-chair">Кресло</option>
             <option value="char-bugor">Бугор</option>
             <option value="room-table">Стол</option>
+        </select>
+        <select id="scene-effect-select" aria-label="Эффект выбранного предмета">
+            <option value="none">Эффекты: выкл.</option>
+            <option value="glow">Красное свечение</option>
+            <option value="pulse">Плавная пульсация</option>
+            <option value="flicker">Лёгкое мерцание</option>
+            <option value="warm">Тёплый оттенок</option>
         </select>
         <label id="scene-upload-label" for="scene-image-upload">＋ Добавить PNG</label>
         <input id="scene-image-upload" type="file" accept="image/png,.png" onchange="handleSceneImageUpload(this.files[0]); this.value='';">
@@ -389,7 +404,27 @@
     let editorDrag = null;
     let editorPointers = new Map();
     let editorUndoStack = [];
+    let sceneEffects = {};
+    const validSceneEffects = new Set(["none","glow","pulse","flicker","warm"]);
     const customSceneItems = {};
+
+    function applySceneEffect(id,effect) {
+        const el=document.getElementById(id);
+        if(!el) return;
+        const safe=validSceneEffects.has(effect)?effect:"none";
+        el.classList.remove("scene-effect-glow","scene-effect-pulse","scene-effect-flicker","scene-effect-warm");
+        if(id==="char-bugor") { delete sceneEffects[id]; return; }
+        if(safe!=="none") el.classList.add("scene-effect-"+safe);
+        if(safe==="none") delete sceneEffects[id]; else sceneEffects[id]=safe;
+    }
+    function updateSceneEffectControl() {
+        const control=document.getElementById("scene-effect-select");
+        if(!control || !selectedSceneElement) return;
+        const isBugor=selectedSceneElement.id==="char-bugor";
+        control.disabled=isBugor;
+        control.value=isBugor?"none":(sceneEffects[selectedSceneElement.id]||"none");
+        control.title=isBugor?"Эффекты Бугра отключены, чтобы не затронуть анимацию речи.":"Эффект применяется только к выбранному предмету.";
+    }
 
     function getElementGeometry(el) {
         const stageRect=document.getElementById("stage").getBoundingClientRect();
@@ -408,13 +443,14 @@
             const el=document.getElementById(id);
             if(el) snapshot.custom[id]={...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||10};
         }
+        snapshot.effects={...sceneEffects};
         return snapshot;
     }
 
     function restoreSceneSnapshot(snapshot) {
         if (!snapshot) return;
         for (const [id,g] of Object.entries(snapshot)) {
-            if(id==="custom") continue;
+            if(id==="custom" || id==="effects") continue;
             const el=document.getElementById(id); if(!el) continue;
             el.style.left=g.left+"%"; el.style.top=g.top+"%"; el.style.width=g.width+"%"; el.style.height=g.height+"%";
             el.style.bottom="auto"; el.dataset.rotation=String(Number(g.rotation)||0);
@@ -427,7 +463,9 @@
             el.dataset.rotation=String(Number(g.rotation)||0); el.style.transform=Number(g.rotation)?"rotate("+Number(g.rotation)+"deg)":"none";
             el.style.zIndex=String(g.zIndex||10);
         }
-        if (selectedSceneElement) updateEditorOverlay();
+        sceneEffects={...(snapshot.effects||{})};
+        for(const id of [...editableSceneIds,...Object.keys(customSceneItems)]) applySceneEffect(id,sceneEffects[id]||"none");
+        if (selectedSceneElement) { updateEditorOverlay(); updateSceneEffectControl(); }
     }
 
     function undoSceneEdit() {
@@ -456,7 +494,7 @@
             const el=document.getElementById(id); if(!el) continue;
             custom[id]={filename:item.filename,name:item.name,...getElementGeometry(el),rotation:Number(el.dataset.rotation)||0,zIndex:Number(getComputedStyle(el).zIndex)||10};
         }
-        return {version:3,aspect:"9:16",saved_at:new Date().toISOString(),elements:data,custom_items:custom};
+        return {version:3,aspect:"9:16",saved_at:new Date().toISOString(),elements:data,custom_items:custom,effects:{...sceneEffects}};
     }
 
     function ensureCustomSceneItem(id,item) {
@@ -534,6 +572,12 @@
             const rotation=Number(item.rotation)||0; el.dataset.rotation=String(rotation);
             el.style.transform=rotation?"rotate("+rotation+"deg)":"none"; el.style.zIndex=String(Number(item.zIndex)||10);
         }
+        sceneEffects={};
+        for(const [id,effect] of Object.entries(layout.effects||{})) {
+            const validId=editableSceneIds.includes(id)||/^custom_[a-f0-9-]+$/.test(id);
+            if(validId && id!=="char-bugor" && validSceneEffects.has(effect) && effect!=="none") sceneEffects[id]=effect;
+        }
+        for(const id of [...editableSceneIds,...Object.keys(customSceneItems)]) applySceneEffect(id,sceneEffects[id]||"none");
     }
 
     async function loadSceneLayout() {
@@ -604,6 +648,7 @@
         overlay.style.left=left+"%"; overlay.style.top=top+"%";
         overlay.style.width=width+"%"; overlay.style.height=height+"%";
         overlay.classList.add("visible");
+        updateSceneEffectControl();
     }
 
     function hideEditorSelection() {
@@ -766,6 +811,13 @@
         const overlay=document.getElementById("editor-selection");
         if (!target || !overlay) return;
         target.addEventListener("change",event=>selectSceneElement(event.target.value));
+        document.getElementById("scene-effect-select").addEventListener("change",event=>{
+            if(!selectedSceneElement || selectedSceneElement.id==="char-bugor") return;
+            editorUndoStack.push(snapshotScene());
+            if(editorUndoStack.length>30) editorUndoStack.shift();
+            applySceneEffect(selectedSceneElement.id,event.target.value);
+            document.getElementById("scene-editor-hint").textContent="Эффект применён. Он сохранится вместе со сценой.";
+        });
         overlay.addEventListener("pointerdown",scenePointerDown);
         overlay.addEventListener("pointermove",scenePointerMove);
         overlay.addEventListener("pointerup",scenePointerUp);
