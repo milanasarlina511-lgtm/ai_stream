@@ -281,6 +281,7 @@
 #scene-editor button.tool { background:#25384b; border-color:#4b7898; }
 #scene-editor select { flex:1 1 125px; min-width:0; }
 #scene-editor button.save { background:#126c59; border-color:#32c9a5; }
+#scene-editor button.github-sync { background:#294b80; border-color:#6a9de5; }
 #scene-editor button.reset { background:#5a2630; border-color:#b75b6a; }
 #scene-editor-hint { flex:1 0 100%; color:#c8d3e2; font-size:11px; line-height:1.25; }
 #editor-selection {
@@ -397,6 +398,7 @@ html.obs-display-mode #editor-selection {
          <button type="button" class="tool" onclick="changeSelectedLayer(1)">Слой +</button>
         <button type="button" class="tool" onclick="changeSelectedLayer(-1)">Слой −</button>
         <button type="button" class="save" onclick="saveSceneLayout()">Сохранить проект</button>
+        <button type="button" class="github-sync" onclick="saveSceneLayout(true)">Сохранить + синхронизировать с GitHub</button>
         <button type="button" class="save" onclick="sendSceneLayoutToServer()">Передать настройки</button>
         <button type="button" class="reset" onclick="undoSceneEdit()">↶ Отменить</button>
         <button type="button" class="reset" onclick="resetSceneLayout()">Сброс</button>
@@ -828,19 +830,33 @@ html.obs-display-mode #editor-selection {
         }
     }
 
-    async function saveSceneLayout() {
+    async function saveSceneLayout(syncToGithub=false) {
         const layout=captureSceneLayout();
         const raw=JSON.stringify(layout);
         localStorage.setItem(sceneLayoutKey,raw);
+        const hint=document.getElementById("scene-editor-hint");
         try {
             const response=await fetch("/api/scene-layout",{method:"POST",headers:{"Content-Type":"application/json"},body:raw});
             if (!response.ok) throw new Error("HTTP "+response.status);
             const result=await response.json();
-            document.getElementById("scene-editor-hint").textContent="Сохранено. Редактор закрывается.";
+            if (syncToGithub) {
+                hint.textContent="Сцена сохранена на телефоне. Отправляю настройки и PNG в GitHub...";
+                try {
+                    const syncResponse=await fetch("/api/scene-sync",{method:"POST"});
+                    const syncResult=await syncResponse.json();
+                    if (!syncResponse.ok || !syncResult.ok) throw new Error(syncResult.error||("HTTP "+syncResponse.status));
+                    hint.textContent="Сохранено на телефоне и синхронизировано с GitHub. Коммит: "+syncResult.commit;
+                } catch(syncError) {
+                    hint.textContent="На телефоне сохранено, но GitHub не обновлён: "+syncError.message;
+                    return result;
+                }
+            } else {
+                hint.textContent="Сохранено. Редактор закрывается.";
+            }
             toggleSceneEditor();
             return result;
         } catch(error) {
-            document.getElementById("scene-editor-hint").textContent="Сохранено в браузере, но сервер не подтвердил запись: "+error.message;
+            hint.textContent="Сохранено в браузере, но сервер не подтвердил запись: "+error.message;
             return null;
         }
     }
