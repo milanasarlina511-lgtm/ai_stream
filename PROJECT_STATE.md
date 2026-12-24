@@ -111,3 +111,10 @@ cd ~/ai_stream && python youtube_start.py
 
 ## Следующий диагностический шаг
 Пошагово помочь пользователю открыть в Android OBS список источников и выяснить, какие источники захвата звука включены. Не менять 48 кГц / Stereo до выяснения схемы захвата.
+
+
+## OBS audio diagnostic update (2026-12-24)
+- User clarified that the crackling is heard when listening to the published YouTube livestream playback. This confirms the symptom on the viewer-side YouTube playback, but does not by itself identify whether distortion is introduced in OBS capture/encoding, upload/transport, or YouTube playback.
+- Next discriminating test: make a short local recording using the Android OBS app while Bugor speaks, then play that saved recording locally on the phone. If the local recording also crackles, investigate OBS capture/mix/encoding/device load; if it is clean while YouTube playback crackles, investigate livestream output/encoding/network/YouTube path. Do not claim either result before user reports it.
+- OBS remains Android-only. Settings observed: 48 kHz, Stereo; one visible source `Android Browser`; mixer shows `Android Browser` active around -24.9 dB. General desktop audio and desktop audio 2 fields appear blank; microphone inputs are disabled. No duplicate source is visible in the screenshots so far, but this does not prove no duplication elsewhere.
+- No settings changed and no recording test has been completed yet.
