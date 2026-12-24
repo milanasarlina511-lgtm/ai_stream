@@ -118,3 +118,10 @@ cd ~/ai_stream && python youtube_start.py
 - Next discriminating test: make a short local recording using the Android OBS app while Bugor speaks, then play that saved recording locally on the phone. If the local recording also crackles, investigate OBS capture/mix/encoding/device load; if it is clean while YouTube playback crackles, investigate livestream output/encoding/network/YouTube path. Do not claim either result before user reports it.
 - OBS remains Android-only. Settings observed: 48 kHz, Stereo; one visible source `Android Browser`; mixer shows `Android Browser` active around -24.9 dB. General desktop audio and desktop audio 2 fields appear blank; microphone inputs are disabled. No duplicate source is visible in the screenshots so far, but this does not prove no duplication elsewhere.
 - No settings changed and no recording test has been completed yet.
+
+
+## Голоса Бугра: речь + два певческих тембра (2026-12-24)
+- Разговорный Fish Audio ID: `0a690dbeb3984a9f88cd39353880775f`.
+- Пение: `b1504c05c4e842d3b38f7bc42fc2e984`, затем `3dfceb838ace41feafbae16259e4dc6b`.
+- Подготовлен локальный безопасный патчер `tools/apply_bugor_voice_cycle.py`, commit `5994a0d91a6ff1f9fe8de5132101415d2363fa5f`. Ожидаемая схема: обычная реплика стандартным голосом, затем новый оригинальный двухстрочный куплет GigaChat, исполненный первым и вторым певческими голосами; следующая реплика снова стандартным голосом.
+- Резерв перед локальной правкой создаётся самим скриптом в `backups/before-voice-cycle-<timestamp>/main.py`. Скрипт ещё не запускался; runtime-проверки нет.
