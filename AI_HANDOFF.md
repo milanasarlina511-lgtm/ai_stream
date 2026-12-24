@@ -134,3 +134,10 @@
 - Если чтение live chat завершилось после окончания/отключения эфира, worker сбрасывает событие; для следующего эфира команду youtube_start.py нужно выполнить снова. Автовосстановление после перезапуска Termux не реализовано.
 - youtube_chat.log в текущей схеме не создаётся. Диагностировать по выводу терминала основного сервера.
 - Не повторять точные расчёты YouTube API quota без проверки официальной стоимости конкретных методов.
+
+
+## OBS audio diagnostic update (2026-12-24)
+- User clarified that the crackling is heard when listening to the published YouTube livestream playback. This confirms the symptom on the viewer-side YouTube playback, but does not by itself identify whether distortion is introduced in OBS capture/encoding, upload/transport, or YouTube playback.
+- Next discriminating test: make a short local recording using the Android OBS app while Bugor speaks, then play that saved recording locally on the phone. If the local recording also crackles, investigate OBS capture/mix/encoding/device load; if it is clean while YouTube playback crackles, investigate livestream output/encoding/network/YouTube path. Do not claim either result before user reports it.
+- OBS remains Android-only. Settings observed: 48 kHz, Stereo; one visible source `Android Browser`; mixer shows `Android Browser` active around -24.9 dB. General desktop audio and desktop audio 2 fields appear blank; microphone inputs are disabled. No duplicate source is visible in the screenshots so far, but this does not prove no duplication elsewhere.
+- No settings changed and no recording test has been completed yet.
