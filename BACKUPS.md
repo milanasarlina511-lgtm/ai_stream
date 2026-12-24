@@ -120,3 +120,10 @@ cd ~ && NAME="ai_stream_checkpoint_$(date +%Y%m%d_%H%M%S).tar.gz" && tar -czf "$
 - AI_HANDOFF.md, PROJECT_STATE.md и CHANGELOG_WORK.md сохранены до внесения новых сведений.
 - Точные исходные содержимое и blob SHA резервных файлов восстановлены/проверены после создания; HEAD до обновления документов: `910f02a44569ae27a37b37047cd60c6bf44d4a6b`.
 - Обновление касается только документации. Сцена, код сервера, настройки OBS и локальные файлы Termux не менялись.
+
+
+## Резерв перед циклом голосов Бугра
+Дата: 2026-12-24.
+- GitHub-копия `main.py`: `backups/2026-12-24-before-voice-cycle/main.py`, commit `f3ef3bbd9028cc54cc2318c34fc60989143b98ab`.
+- Перед обновлением памяток сохранены четыре документа в `backups/2026-12-24-before-voice-cycle-docs/`: AI_HANDOFF `813e1f53467e4a29923f0e4e2c3604ddd1927b2c`, PROJECT_STATE `dd33511a17e1cb73c00aaf397bfdf0c33a0968db`, BACKUPS `c74f9185000417e273c89730fd0bfded9ffd5b99`, CHANGELOG `69f33fab6214ee888392a57a57e460eb951acd78`.
+- Локальная резервная копия будет создана скриптом `tools/apply_bugor_voice_cycle.py` непосредственно перед изменением `~/ai_stream/main.py`; скрипт пока не запускался, поэтому локальная копия ещё не подтверждена.
